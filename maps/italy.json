@@ -1,0 +1,53 @@
+{
+  "id": "italy",
+  "name": "Italia",
+  "viewBox": "240 -10 480 560",
+  "continents": [
+    {
+      "id": "IT",
+      "name": "Italia",
+      "bonus": 5,
+      "territories": [
+        "FR-H", "MT", "SM", "VA", "IT-21", "IT-23", "IT-25", "IT-32", 
+        "IT-34", "IT-36", "IT-42", "IT-45", "IT-52", "IT-55", "IT-57", 
+        "IT-62", "IT-65", "IT-67", "IT-72", "IT-75", "IT-77", "IT-78", 
+        "IT-82", "IT-88"
+      ]
+    }
+  ],
+  "territories": {
+    "IT-21": { "name": "Piemonte", "neighbors": ["IT-23", "IT-25", "IT-42", "IT-45"] },
+    "IT-23": { "name": "Valle d'Aosta", "neighbors": ["IT-21"] },
+    "IT-25": { "name": "Lombardia", "neighbors": ["IT-21", "IT-32", "IT-34", "IT-45"] },
+    "IT-32": { "name": "Trentino-Alto Adige", "neighbors": ["IT-25", "IT-34"] },
+    "IT-34": { "name": "Veneto", "neighbors": ["IT-25", "IT-32", "IT-45", "IT-36"] },
+    "IT-36": { "name": "Friuli-Venezia Giulia", "neighbors": ["IT-34"] },
+    "IT-42": { "name": "Liguria", "neighbors": ["IT-21", "IT-45", "IT-52", "FR-H"] },
+    "IT-45": { "name": "Emilia-Romagna", "neighbors": ["IT-21", "IT-25", "IT-34", "IT-42", "IT-52", "IT-57", "SM"] },
+    "IT-52": { "name": "Toscana", "neighbors": ["IT-42", "IT-45", "IT-57", "IT-55", "IT-62", "FR-H"] },
+    "IT-55": { "name": "Umbria", "neighbors": ["IT-52", "IT-57", "IT-62"] },
+    "IT-57": { "name": "Marche", "neighbors": ["IT-45", "IT-52", "IT-55", "IT-62", "IT-65", "SM"] },
+    "IT-62": { "name": "Lazio", "neighbors": ["IT-52", "IT-55", "IT-57", "IT-65", "IT-67", "IT-72", "VA", "IT-88"] },
+    "IT-65": { "name": "Abruzzo", "neighbors": ["IT-57", "IT-62", "IT-67"] },
+    "IT-67": { "name": "Molise", "neighbors": ["IT-65", "IT-62", "IT-72", "IT-75"] },
+    "IT-72": { "name": "Campania", "neighbors": ["IT-62", "IT-67", "IT-75", "IT-77"] },
+    "IT-75": { "name": "Puglia", "neighbors": ["IT-67", "IT-72", "IT-77"] },
+    "IT-77": { "name": "Basilicata", "neighbors": ["IT-72", "IT-75", "IT-78"] },
+    "IT-78": { "name": "Calabria", "neighbors": ["IT-77", "IT-82"] },
+    "IT-82": { "name": "Sicilia", "neighbors": ["IT-78", "MT", "IT-88"] },
+    "IT-88": { "name": "Sardegna", "neighbors": ["FR-H", "IT-62", "IT-82"] },
+    "FR-H": { "name": "Corse", "neighbors": ["IT-88", "IT-42", "IT-52"] },
+    "MT": { "name": "Malta", "neighbors": ["IT-82"] },
+    "SM": { "name": "San Marino", "neighbors": ["IT-45", "IT-57"] },
+    "VA": { "name": "Vaticano", "neighbors": ["IT-62"] }
+  },
+  "seaRoutes": [
+    ["IT-88", "FR-H"],
+    ["IT-88", "IT-62"],
+    ["IT-88", "IT-82"],
+    ["IT-82", "IT-78"],
+    ["IT-82", "MT"],
+    ["FR-H", "IT-42"],
+    ["FR-H", "IT-52"]
+  ]
+}

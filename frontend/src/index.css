@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@theme {
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+}
+
+@layer base {
+  :root {
+    /* AAA Dark Theme Defaults */
+    --background: hsl(222, 47%, 7%);
+    --foreground: hsl(210, 40%, 98%);
+
+    --card: hsl(222, 47%, 11%);
+    --card-foreground: hsl(210, 40%, 98%);
+
+    --popover: hsl(222, 47%, 11%);
+    --popover-foreground: hsl(210, 40%, 98%);
+
+    --primary: hsl(0, 84%, 60%);
+    --primary-foreground: hsl(0, 0%, 100%);
+
+    --secondary: hsl(217, 32%, 17%);
+    --secondary-foreground: hsl(210, 40%, 98%);
+
+    --muted: hsl(217, 32%, 17%);
+    --muted-foreground: hsl(215, 20%, 65%);
+
+    --accent: hsl(43, 96%, 56%);
+    --accent-foreground: hsl(0, 0%, 10%);
+
+    --destructive: hsl(0, 84%, 60%);
+    --destructive-foreground: hsl(210, 40%, 98%);
+
+    --border: hsl(217, 32%, 17%);
+    --input: hsl(217, 32%, 17%);
+    --ring: hsl(0, 84%, 60%);
+
+    --radius: 1rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Custom utilities for Ruzziko */
+.writing-vertical-rl {
+  writing-mode: vertical-rl;
+}
+
+@keyframes slow-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.slow-spin {
+  animation: slow-spin 60s linear infinite;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  50% { box-shadow: 0 0 20px 2px rgba(239, 68, 68, 0.5); }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Glassmorphism utilities */
+.glass-panel {
+  @apply bg-card/70 backdrop-blur-xl border border-white/10 shadow-2xl;
+}
+
+.glass-button {
+  @apply bg-white/5 hover:bg-white/10 border border-white/10 backdrop-blur-sm transition-all shadow-lg;
+}
+
+.text-gradient {
+  @apply bg-clip-text text-transparent bg-gradient-to-br from-white to-white/50;
+}
+
+/* Soft attention pulse for current-turn banner */
+@keyframes pulse-soft {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.15); }
+}
+.animate-pulse-soft {
+  animation: pulse-soft 2.4s ease-in-out infinite;
+}
+
+/* Single-shot conquest flash (used by territory paths after ownership change) */
+@keyframes conquest-flash {
+  0% { filter: brightness(2.5) saturate(1.5); }
+  100% { filter: brightness(1) saturate(1); }
+}
+.animate-conquest {
+  animation: conquest-flash 0.8s ease-out;
+}
+
+/* Dice roll shake — applied for ~600ms while values are randomising */
+@keyframes dice-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(-2px, 1px) rotate(-6deg); }
+  50% { transform: translate(2px, -1px) rotate(4deg); }
+  75% { transform: translate(-1px, 2px) rotate(-3deg); }
+}
+.animate-dice-shake {
+  animation: dice-shake 0.12s ease-in-out infinite;
+}
+
+@keyframes dash-flow {
+  to { stroke-dashoffset: -20; }
+}
+
+.animate-dash-flow {
+  animation: dash-flow 1s linear infinite;
+}
