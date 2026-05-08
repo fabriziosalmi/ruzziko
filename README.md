@@ -1,8 +1,8 @@
 # Ruzziko Tactical Engine
 
-A modern, real-time, browser-based tactical conquest game engine built from the ground up for solid multiplayer gameplay and exceptional user experience. 
+A "modern", real-time, browser-based tactical conquest game engine built from the ground up for solid multiplayer gameplay and exceptional user experience. 
 
-Ruzziko is designed as an autonomous, self-hosted web application capable of running on minimal hardware while delivering a premium "War-Room" aesthetic and fluid 60FPS UI.
+Ruzziko is designed as an autonomous, self-hosted web application capable of running on minimal hardware while delivering fluid 60FPS UI.
 
 ## Tech Stack
 - **Backend:** Node.js, Express, Socket.io, SQLite (via Prisma), Jest (for TDD).
