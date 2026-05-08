@@ -9,7 +9,7 @@ Ruzziko is designed as an autonomous, self-hosted web application capable of run
 - **Frontend:** React, Vite, Zustand (for decoupled state management), TailwindCSS (v4), Lucide Icons.
 - **Infrastructure:** Docker & Docker Compose (Production-ready multi-stage setup).
 
-## Core Engine Features (1:1 with Codebase)
+## Core Engine Features
 
 ### Gameplay & Logic
 - **Real-Time Multiplayer:** WebSocket synchronization with authoritative backend engine. No client-side state cheating.
@@ -19,7 +19,8 @@ Ruzziko is designed as an autonomous, self-hosted web application capable of run
 - **Card System & Objectives:** Dynamic secret objectives and card trading system (3 identical symbols, 1 of each, or Jolly combinations).
 - **Match History Export:** Backend logs end-of-game snapshots into SQLite. Frontend provides a 1-click JSON export of the final map state.
 
-### Aesthetics & UX ("War-Room" Grade)
+### Aesthetics & UX 
+
 - **Glassmorphism UI:** Premium translucent styling (`backdrop-blur-2xl`), deep shadow filters, and slick micro-animations.
 - **Vector Map Glowing & Overlays:** SVGs dynamically react to selection. Source territories glow via CSS `brightness` and `saturate` filters. Connection paths project animated flow-lines (`animate-dash-flow`) directly onto the map.
 - **3D Physics-like Dice Arena:** Synthetic 3D dice overlay rendered on combat with precise shadow boxing and localized shakes.
