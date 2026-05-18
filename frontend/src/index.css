@@ -150,3 +150,24 @@
 .animate-dash-flow {
   animation: dash-flow 1s linear infinite;
 }
+
+/* Tactical background pan — seamless tile scrolling */
+@keyframes tactical-pan {
+  from { background-position: 0 0; }
+  to   { background-position: 1024px 1024px; }
+}
+
+.bg-tactical-animated {
+  background-image: url('/bg-tactical.png');
+  background-repeat: repeat;
+  background-size: 1024px 1024px;
+  animation: tactical-pan 120s linear infinite;
+}
+
+/* Army count labels on map territories */
+.army-label {
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  user-select: none;
+}

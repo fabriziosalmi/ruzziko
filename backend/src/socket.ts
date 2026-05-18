@@ -156,6 +156,11 @@ export const setupSockets = (io: Server) => {
     if (!auth) { socket.disconnect(); return; }
     console.log(`User connected: ${socket.id} (${auth.username})`);
 
+    // Latency ping — client measures roundtrip time
+    socket.on('ping_check', (_data: unknown, ack: (...args: unknown[]) => void) => {
+      if (typeof ack === 'function') ack();
+    });
+
     socket.on('join_game', ({ gameId: rawId, color, type, difficulty }: { gameId: string, color?: string, type?: PlayerType, difficulty?: AIDifficulty }) => {
       const gameId = normalizeGameId(rawId);
       if (!gameId) { socket.emit('error', 'Codice stanza non valido (2-32 caratteri alfanumerici)'); return; }
@@ -264,6 +269,12 @@ export const setupSockets = (io: Server) => {
 
       game.addLog(`${auth.username} avanza alla fase successiva.`);
       if (game.phase === 'DRAFT') {
+        // Reject if the player still has armies to deploy (prevents losing unplaced armies)
+        const draftPlayer = game.players[game.currentPlayerIndex];
+        if (draftPlayer && draftPlayer.armiesToPlace > 0) {
+          socket.emit('error', `Devi ancora schierare ${draftPlayer.armiesToPlace} armate`);
+          return;
+        }
         game.phase = 'ATTACK';
       } else if (game.phase === 'ATTACK') {
         game.phase = 'FORTIFY';
@@ -372,7 +383,7 @@ export const setupSockets = (io: Server) => {
         const g = games[gameId];
         if (g && g.phase === 'DEFEND' && g.pendingAttack?.defenderId === target.ownerId) {
           const targetT = g.territories.find(t => t.id === target.id);
-          if (targetT) processDefend(gameId, null, Math.min(3, targetT.armies));
+          if (targetT) processDefend(gameId, null, Math.max(1, Math.min(3, targetT.armies)));
         }
       }, DEFAULT_DEFEND_TIMEOUT_MS);
       pendingDefendTimeouts[gameId] = timeout;

@@ -1,7 +1,7 @@
-import { useState, lazy, Suspense } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useGameStore } from './store/useGameStore';
 import { useToastStore } from './store/useToastStore';
-import { API_URL, normalizeGameId } from './lib/api';
+import { API_URL } from './lib/api';
 import { Toaster } from './components/Toaster';
 import { Leaderboard } from './components/Leaderboard';
 import { RecentMatches } from './components/RecentMatches';
@@ -19,18 +19,33 @@ import { LobbyView } from './components/LobbyView';
 import { GameControls } from './components/GameControls';
 import { GameInfoSidebar } from './components/GameInfoSidebar';
 import { DiceArena } from './components/DiceArena';
-import { Shield, Settings, X, Plus, LogOut, Play, Wifi, Activity, User, Globe2 } from 'lucide-react';
+import { Shield, Settings, X, Plus, LogOut, Play, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
 
 function App() {
-  const { token, user, setToken, logout, connectSocket, connected, gameData, selectTerritory, selectedTerritoryId } = useGameStore();
+  const { token, user, setToken, logout, connectSocket, disconnectSocket, connected, gameData, selectTerritory, selectedTerritoryId } = useGameStore();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [gameId, setGameId] = useState('');
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [randomSetup, setRandomSetup] = useState(true);
+  const [pingMs, setPingMs] = useState<number | null>(null);
   
   const isAdmin = user?.role === 'ADMIN';
+
+  // Ping measurement via socket roundtrip
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const s = useGameStore.getState().socket;
+      if (s?.connected) {
+        const start = Date.now();
+        s.volatile.emit('ping_check', {}, () => {
+          setPingMs(Date.now() - start);
+        });
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,10 +89,8 @@ function App() {
   if (!token) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background text-foreground relative overflow-hidden">
-        {/* Decorative Background */}
-        <div className="absolute inset-0 z-0 bg-[#000f4d] flex items-center justify-center opacity-90">
-          <Globe2 size={800} className="text-primary/10 animate-pulse slow-spin" style={{ animationDuration: '30s' }} />
-        </div>
+        {/* Decorative Background — tactical pattern only */}
+        <div className="absolute inset-0 z-0 bg-[#060d1f] bg-tactical-animated" />
 
         <form onSubmit={handleLogin} className="p-10 bg-card/95 backdrop-blur-md border border-border/50 rounded-2xl shadow-2xl space-y-6 max-w-sm w-full relative z-10">
           <div className="text-center space-y-2">
@@ -124,25 +137,40 @@ function App() {
 
   return (
     <div className="h-screen bg-background text-foreground flex flex-col overflow-hidden">
-      {/* Header compatto */}
-      <div className="flex justify-between items-center px-6 py-3 bg-card/80 backdrop-blur-xl border-b border-white/5 shrink-0 z-30 relative shadow-sm">
-        <div className="flex items-baseline gap-4">
-          <h1 className="text-2xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-primary to-orange-500 drop-shadow-sm">RUZZIKO</h1>
-        </div>
-        <div className="flex items-center gap-3">
+      {/* Header ultra-compatto — icone only */}
+      <div className="flex justify-between items-center px-4 py-1.5 bg-card/80 backdrop-blur-xl border-b border-white/5 shrink-0 z-30 relative shadow-sm">
+        <h1 className="text-xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-primary to-orange-500 drop-shadow-sm">RUZZIKO</h1>
+        <div className="flex items-center gap-1.5">
+          {/* Ping indicator */}
+          {connected && pingMs !== null && (
+            <div className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono tabular-nums ${
+              pingMs < 80 ? 'text-emerald-400' : pingMs < 200 ? 'text-amber-400' : 'text-red-400'
+            }`} title={`Latenza: ${pingMs}ms`}>
+              <Signal size={10} />
+              {pingMs}ms
+            </div>
+          )}
           <QuickHelp />
+          {connected && (
+            <button
+              onClick={disconnectSocket}
+              className="p-2 border border-orange-500/40 text-orange-400 rounded-lg hover:bg-orange-500/10 transition-all"
+              title="Esci dalla stanza"
+            >
+              <X size={16} />
+            </button>
+          )}
           {isAdmin && (
             <button
               onClick={() => setIsAdminModalOpen(true)}
-              className="text-xs px-4 py-2 border border-primary/50 text-primary rounded-lg hover:bg-primary/10 transition-all font-bold flex items-center gap-1.5 shadow-sm"
+              className="p-2 border border-primary/40 text-primary rounded-lg hover:bg-primary/10 transition-all"
+              title="Impostazioni Admin"
             >
-              <Settings size={14} />
-              Admin
+              <Settings size={16} />
             </button>
           )}
-          <button onClick={logout} className="text-xs px-4 py-2 border border-border/50 bg-white/5 rounded-lg hover:bg-destructive/20 hover:text-destructive hover:border-destructive/50 transition-all font-bold flex items-center gap-1.5">
-            <LogOut size={14} />
-            Esci
+          <button onClick={logout} className="p-2 border border-border/40 bg-white/5 rounded-lg hover:bg-destructive/20 hover:text-destructive hover:border-destructive/50 transition-all" title="Logout">
+            <LogOut size={16} />
           </button>
         </div>
       </div>
@@ -150,10 +178,7 @@ function App() {
       {connected && <TurnBanner />}
 
       {!connected ? (
-        <div className="flex-1 relative bg-[#000f4d] flex items-center justify-center overflow-y-auto py-10">
-          <div className="absolute inset-0 z-0 flex items-center justify-center opacity-50 pointer-events-none">
-            <Globe2 size={800} className="text-primary/10 animate-pulse slow-spin" style={{ animationDuration: '30s' }} />
-          </div>
+        <div className="flex-1 relative bg-[#060d1f] bg-tactical-animated flex items-center justify-center overflow-y-auto py-10">
           <div className="grid md:grid-cols-2 gap-6 max-w-4xl w-full mx-auto px-4 relative z-10">
             <div className="space-y-6 p-8 glass-panel rounded-2xl">
               <div className="text-center space-y-2">
@@ -167,7 +192,7 @@ function App() {
                   value={gameId} onChange={e => setGameId(e.target.value.toUpperCase())}
                 />
                 <button
-                  onClick={() => connectSocket(normalizeGameId(gameId))}
+                  onClick={() => connectSocket(gameId)}
                   className="px-6 py-3 bg-gradient-to-br from-primary to-red-700 text-white rounded-xl font-black tracking-widest uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.02] transition-all border border-white/10"
                 >
                   Entra
@@ -191,14 +216,14 @@ function App() {
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col relative overflow-hidden bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-800 via-slate-900 to-black">
+        <div className="flex-1 flex flex-col relative overflow-hidden bg-[#060d1f] bg-tactical-animated">
           
           <div className="flex-1 flex overflow-hidden">
             {/* Colonna Sinistra: Info di gioco e Giocatori */}
             <GameInfoSidebar gameId={gameId} />
             
             {/* Colonna Centrale: Mappa SVG (o lobby se la partita non è iniziata) */}
-            <div className="flex-1 flex flex-col items-center justify-center p-6 overflow-auto relative">
+            <div className="flex-1 flex flex-col items-center justify-center p-2 overflow-auto relative">
               {gameData && (gameData.phase === 'SETUP' && !gameData.setupSubPhase) ? (
                 <LobbyView gameId={gameId} />
               ) : gameData?.territories && gameData.territories.length > 0 ? (

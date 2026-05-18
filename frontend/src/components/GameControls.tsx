@@ -260,7 +260,10 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                   <div className="mt-4 border-t-2 border-destructive/20 pt-4">
                     <p className="text-sm font-black mb-3 text-center text-destructive">Difenditi!</p>
                     <div className="flex gap-2">
-                      {[1, 2, 3].map(dice => (
+                    {(() => {
+                      const defTerritory = gameData.territories.find((t: any) => t.id === gameData.pendingAttack?.targetTerritoryId);
+                      const maxDefDice = Math.min(3, defTerritory?.armies ?? 1);
+                      return Array.from({ length: maxDefDice }, (_, i) => i + 1).map(dice => (
                         <button 
                           key={dice}
                           onClick={() => defendAttack(gameId, dice)}
@@ -268,7 +271,8 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                         >
                           {dice} {dice === 1 ? 'Dado' : 'Dadi'}
                         </button>
-                      ))}
+                      ));
+                    })()}
                     </div>
                   </div>
                 ) : (
@@ -290,6 +294,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
               <div className="text-xs text-muted-foreground text-center px-2">
                 Sposta armate tra due tuoi territori confinanti. Devi lasciare almeno 1 armata.
               </div>
+              <div className="text-[10px] text-amber-400/80 text-center font-bold">⚠ Lo spostamento termina il tuo turno</div>
 
               <div className="flex gap-2">
                 <button 

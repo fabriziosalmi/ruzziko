@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { CardsPanel } from './CardsPanel';
 import { ContinentBar } from './ContinentBar';
-import { Info, Target, Users, Bot, ChevronLeft, ChevronRight, ScrollText } from 'lucide-react';
+import { Info, Target, Users, Bot, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
   const { gameData, user } = useGameStore();
@@ -29,6 +29,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
       'DRAFT': 'RINFORZI',
       'ATTACK': 'ATTACCO',
       'DEFEND': 'DIFESA',
+      'POST_CONQUEST': 'CONQUISTA',
       'FORTIFY': 'SPOSTAMENTO',
       'FINISHED': 'FINE PARTITA'
     };
@@ -142,14 +143,20 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
         </div>
         
         <ul className="space-y-2 text-sm bg-black/20 backdrop-blur-md border border-white/5 p-3 rounded-xl shadow-inner">
-          {gameData.players.map((p: { id: string; name: string; color: string; type: string; armiesToPlace: number; cardsCount: number; isOnline: boolean }, index: number) => {
+          {gameData.players.map((p: { id: string; name: string; color: string; type: string; armiesToPlace: number; cardsCount: number }, index: number) => {
             const isCurrent = index === gameData.currentPlayerIndex && phase !== 'SETUP';
+            const territoryCount = gameData.territories.filter((t: any) => t.ownerId === p.id).length;
             return (
               <li key={p.id} className={`flex items-center gap-2 p-1.5 rounded-md ${isCurrent ? 'bg-primary/10 border border-primary/20' : ''}`}>
                 <div className="w-3 h-3 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: p.color }}></div>
                 <span className={`truncate flex items-center gap-1 ${isCurrent ? 'font-bold' : ''}`}>
                   {p.name} {p.type === 'AI' && <Bot size={14} className="text-muted-foreground" />}
                 </span>
+                {phase !== 'SETUP' && (
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted/60 text-muted-foreground" title={`${territoryCount} territori`}>
+                    🏴{territoryCount}
+                  </span>
+                )}
                 {p.cardsCount > 0 && (
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted/60 text-muted-foreground" title={`${p.cardsCount} carte`}>
                     🂠{p.cardsCount}

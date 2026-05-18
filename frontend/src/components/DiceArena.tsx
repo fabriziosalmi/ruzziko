@@ -62,7 +62,7 @@ export const DiceArena = () => {
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm pointer-events-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => useGameStore.getState().clearCombatResult()}>
       <div className="bg-card border-border border shadow-2xl rounded-2xl p-8 max-w-lg w-full transform transition-all animate-in fade-in zoom-in duration-300">
         
         <div className="text-center mb-6">

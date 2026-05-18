@@ -17,6 +17,7 @@ interface GameState {
   setToken: (token: string, user: AuthUserDTO) => void;
   logout: () => void;
   connectSocket: (gameId: string) => void;
+  disconnectSocket: () => void;
   
   // Map Interaction
   selectTerritory: (territoryId: string) => void;
@@ -80,6 +81,12 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   clearCombatResult: () => set({ combatResult: null }),
 
+  disconnectSocket: () => {
+    const { socket } = get();
+    if (socket) socket.disconnect();
+    set({ socket: null, connected: false, gameData: null, selectedTerritoryId: null, targetTerritoryId: null, combatResult: null });
+  },
+
   connectSocket: (gameId: string) => {
     const { user, token, socket: existingSocket } = get();
     if (!user || !token) return;
@@ -114,7 +121,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     socket.on('combat_result', (data) => {
       set({ combatResult: data });
       // Auto-clear after animation (3.5 seconds)
-      setTimeout(() => set({ combatResult: null }), 3500);
+      setTimeout(() => set({ combatResult: null }), 2500);
     });
     socket.on('error', (msg: string) => {
       useToastStore.getState().push(typeof msg === 'string' ? msg : 'Errore', 'error');

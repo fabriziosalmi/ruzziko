@@ -115,14 +115,16 @@ export const assignObjectives = (
   players: { id: string; color: string }[]
 ): Map<string, Objective> => {
   const assignments = new Map<string, Objective>();
+  const usedBaseIds = new Set<string>();
   const shuffled = [...pool].sort(() => Math.random() - 0.5);
   for (const player of players) {
     const candidate = shuffled.find(o => {
-      if (assignments.has(o.id)) return false;
+      if (usedBaseIds.has(o.id)) return false;
       if (o.type === 'ELIMINATE_COLOR' && o.targetColor === player.color) return false;
       return true;
     }) ?? shuffled.find(o => !(o.type === 'ELIMINATE_COLOR' && o.targetColor === player.color))
        ?? pool[0]!;
+    usedBaseIds.add(candidate.id);
     assignments.set(player.id, { ...candidate, id: `${candidate.id}_${player.id}` });
   }
   return assignments;

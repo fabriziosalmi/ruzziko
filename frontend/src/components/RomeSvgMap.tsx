@@ -1,17 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import type { TerritoryDTO as Territory } from '../../../shared/types';
 import { useGameStore } from '../store/useGameStore';
 import { ROME_SHAPES, ROME_VIEWBOX } from '../lib/romeGeometry';
 
 interface SvgMapProps {
-  territories: Territory[];
+  territories: import('../../../shared/types').TerritoryDTO[];
   onTerritoryClick: (territoryId: string) => void;
   selectedTerritoryId: string | null;
 }
 
 export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId }: SvgMapProps) => {
-  // Subscribe to the bits we read so the map re-renders when target/owner color changes.
   const targetTerritoryId = useGameStore(s => s.targetTerritoryId);
   const players = useGameStore(s => s.gameData?.players) ?? [];
   const territoriesById = new Map(territories.map(t => [t.id, t]));
@@ -23,7 +20,6 @@ export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
   };
 
   const viewBox = `${ROME_VIEWBOX.x} ${ROME_VIEWBOX.y} ${ROME_VIEWBOX.w} ${ROME_VIEWBOX.h}`;
-  // Larger label radius for higher zoom levels at the centre of Rome
   const labelR = Math.max(ROME_VIEWBOX.w, ROME_VIEWBOX.h) * 0.012;
 
   return (
@@ -36,7 +32,7 @@ export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
             const isSource = selectedTerritoryId === shape.id;
             const isTarget = targetTerritoryId === shape.id;
             const isConnected = selectedTerritoryId && territoriesById.get(selectedTerritoryId)?.connections.includes(shape.id);
-            const isEnemy = isConnected && ownerId !== territoriesById.get(selectedTerritoryId)?.ownerId;
+            
             
             // Add inset inner shadow and better stroke
             const stroke = isSource ? '#fbbf24' : isTarget ? '#ef4444' : '#1f2937';

@@ -5,4 +5,9 @@
 const explicit = import.meta.env.VITE_API_URL as string | undefined;
 export const API_URL: string = explicit ?? (import.meta.env.PROD ? '' : 'http://localhost:3000');
 
-export const normalizeGameId = (raw: string): string => raw.trim().toUpperCase();
+/** Normalize and validate a game room ID. Returns null if invalid. */
+export const normalizeGameId = (raw: string): string | null => {
+  const trimmed = raw.trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{2,32}$/.test(trimmed)) return null;
+  return trimmed;
+};

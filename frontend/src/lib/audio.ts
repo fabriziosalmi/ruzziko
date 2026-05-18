@@ -1,6 +1,5 @@
 class AudioManager {
   private context: AudioContext | null = null;
-  private buffers: Map<string, AudioBuffer> = new Map();
   private enabled: boolean = true;
 
   constructor() {

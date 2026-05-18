@@ -1,7 +1,28 @@
 import { Router } from 'express';
 import { prisma } from '../db';
+import { games } from '../socket';
 
 export const gamesRouter = Router();
+
+/**
+ * List currently active (in-memory) games so the lobby can show them
+ * with a "Rejoin" button.
+ */
+gamesRouter.get('/active', (_req, res) => {
+  const active = Object.entries(games).map(([roomId, g]) => ({
+    roomId,
+    mapId: g.mapId ?? null,
+    phase: g.phase,
+    playerCount: g.players.length,
+    players: g.players.map(p => ({
+      name: p.name,
+      color: p.color,
+      kind: p.type,
+    })),
+    startedAt: null, // not tracked in-memory
+  }));
+  return res.json({ games: active });
+});
 
 /**
  * Recent finished matches with player roster + winner. Used by the frontend
