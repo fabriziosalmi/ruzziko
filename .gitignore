@@ -5,3 +5,6 @@
 # Workspace settings - 2026-05-07
 .DS_Store
 .env
+
+# Workspace settings (mcp-fleet)
+.claude/
