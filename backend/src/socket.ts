@@ -1,5 +1,6 @@
 import { Server, Socket } from 'socket.io';
-import { Game } from './game/Game';
+import { Game, GameSettings } from './game/Game';
+import { MapId } from './game/MapFactory';
 import { Player, PlayerType, AIDifficulty } from './game/Player';
 import { resolveCombat, rollDice } from './game/Combat';
 import { validateFortify } from './game/Rules';
@@ -29,6 +30,11 @@ interface AuthData {
 // Cartographic palette balanced for equal perceived lightness (OKLCH-calibrated):
 // terracotta, teal, mustard, sage, indigo, burgundy, slate, ochre.
 const PLAYER_COLORS = ['#b55845', '#2f7f86', '#b8943a', '#5f8a64', '#5865a6', '#8f3f58', '#6b7788', '#a87442'];
+
+const VALID_MAP_IDS: readonly MapId[] = ['world', 'europe', 'italy', 'rome', 'test_map'];
+
+const getErrorMessage = (err: unknown, fallback: string): string =>
+  err instanceof Error && err.message ? err.message : fallback;
 
 const normalizeGameId = (raw: unknown): string | null => {
   if (typeof raw !== 'string') return null;
@@ -382,7 +388,7 @@ export const setupSockets = (io: Server) => {
       try { new BotClient(gameId, botName); } catch (e) { console.error('Failed to spawn bot', e); }
     });
 
-    socket.on('start_game', ({ gameId: rawId, mapId, settings }: { gameId: string, mapId?: string, settings?: any }) => {
+    socket.on('start_game', ({ gameId: rawId, mapId, settings }: { gameId: string, mapId?: string, settings?: Partial<GameSettings> }) => {
       const gameId = normalizeGameId(rawId);
       if (!gameId) return;
       const game = games[gameId];
@@ -400,15 +406,16 @@ export const setupSockets = (io: Server) => {
       try {
         // Default a 2-minute turn timer so a single AFK player can't deadlock
         // the game. Admins can still pass `turnTimerSeconds: null` to disable.
-        const safeSettings = { randomSetup: true, turnTimerSeconds: 120, maxDefenderDice: 3, ...(settings || {}) };
+        const safeSettings: GameSettings = { randomSetup: true, turnTimerSeconds: 120, maxDefenderDice: 3, ...(settings || {}) };
         safeSettings.maxDefenderDice = safeSettings.maxDefenderDice === 2 ? 2 : 3;
-        game.start((mapId as any) || 'world', safeSettings);
-        game.addLog(`La partita è iniziata (Mappa: ${mapId || 'world'})! Che vinca il migliore.`);
+        const resolvedMapId: MapId = VALID_MAP_IDS.includes(mapId as MapId) ? (mapId as MapId) : 'world';
+        game.start(resolvedMapId, safeSettings);
+        game.addLog(`La partita è iniziata (Mappa: ${resolvedMapId})! Che vinca il migliore.`);
         broadcastGame(gameId, game);
         io.to(gameId).emit('game_started');
         scheduleTurnTimeout(gameId);
-      } catch (error: any) {
-        socket.emit('error', error?.message || 'Impossibile avviare la partita');
+      } catch (error: unknown) {
+        socket.emit('error', getErrorMessage(error, 'Impossibile avviare la partita'));
       }
     });
 
@@ -426,8 +433,8 @@ export const setupSockets = (io: Server) => {
           game.addLog('Schieramento iniziale completato — inizio della partita.');
           scheduleTurnTimeout(gameId);
         }
-      } catch (e: any) {
-        socket.emit('error', e?.message || 'Schieramento non valido');
+      } catch (e: unknown) {
+        socket.emit('error', getErrorMessage(e, 'Schieramento non valido'));
       }
     });
 
@@ -602,8 +609,8 @@ export const setupSockets = (io: Server) => {
         player.armiesToPlace += bonus;
         game.addLog(`${auth.username} cambia 3 carte e riceve ${bonus} armate bonus.`);
         broadcastGame(gameId, game);
-      } catch (e: any) {
-        socket.emit('error', e?.message || 'Cambio carte non valido');
+      } catch (e: unknown) {
+        socket.emit('error', getErrorMessage(e, 'Cambio carte non valido'));
       }
     });
 
@@ -839,8 +846,8 @@ export const setupSockets = (io: Server) => {
           game.nextTurn();
           scheduleTurnTimeout(gameId);
           broadcastGame(gameId, game);
-        } catch (e: any) {
-          socket.emit('error', e?.message || 'Spostamento non valido');
+        } catch (e: unknown) {
+          socket.emit('error', getErrorMessage(e, 'Spostamento non valido'));
         }
       }
     });

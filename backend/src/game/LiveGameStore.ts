@@ -130,15 +130,40 @@ export const serializeGame = (game: Game) => ({
   setupArmiesRemaining: game.setupArmiesRemaining,
 });
 
-export const deserializeGame = (state: any): Game => {
+interface SerializedGameState {
+  id: string;
+  players?: Record<string, unknown>[];
+  currentPlayerIndex?: number;
+  phase?: Game['phase'];
+  continents?: Record<string, unknown>[];
+  territories?: Record<string, unknown>[];
+  mapId?: string | null;
+  deck?: Game['deck'];
+  discard?: Game['discard'];
+  logs?: Game['logs'];
+  settings?: Game['settings'];
+  pendingAttack?: Game['pendingAttack'];
+  pendingMove?: Game['pendingMove'];
+  turnStartedAt?: number;
+  winnerId?: string | null;
+  paused?: boolean;
+  pausedBy?: string | null;
+  voiceUrl?: string | null;
+  hostId?: string | null;
+  diceStats?: Game['diceStats'];
+  setupSubPhase?: Game['setupSubPhase'];
+  setupArmiesRemaining?: Game['setupArmiesRemaining'];
+}
+
+export const deserializeGame = (state: SerializedGameState): Game => {
   const game = new Game(state.id);
-  game.players = (state.players || []).map((p: any) => Object.assign(Object.create(Player.prototype), {
+  game.players = (state.players || []).map((p) => Object.assign(Object.create(Player.prototype), {
     objective: null, cards: [], conqueredThisTurn: false, ...p
   }));
   game.currentPlayerIndex = state.currentPlayerIndex ?? 0;
   game.phase = state.phase ?? 'SETUP';
-  game.continents = (state.continents || []).map((c: any) => Object.assign(Object.create(Continent.prototype), c));
-  game.territories = (state.territories || []).map((t: any) => Object.assign(Object.create(Territory.prototype), t));
+  game.continents = (state.continents || []).map((c) => Object.assign(Object.create(Continent.prototype), c));
+  game.territories = (state.territories || []).map((t) => Object.assign(Object.create(Territory.prototype), t));
   game.mapId = state.mapId ?? null;
   game.deck = state.deck || [];
   game.discard = state.discard || [];
