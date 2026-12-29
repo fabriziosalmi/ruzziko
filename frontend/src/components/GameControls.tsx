@@ -28,7 +28,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
 
   if (collapsed) {
     return (
-      <div className="w-12 bg-[#0c1626]/95 border-l border-white/8 flex flex-col items-center py-4 gap-4 shadow-xl shrink-0 transition-all duration-300 relative z-20">
+      <div className="w-12 bg-card border-l border-border flex flex-col items-center py-4 gap-4 shadow-xl shrink-0 transition-all duration-300 relative z-20">
         <button 
           onClick={() => setCollapsed(false)}
           className="p-1.5 hover:bg-white/10 rounded-full transition-colors mb-4 text-white/70 hover:text-white"
@@ -55,7 +55,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
   };
 
   return (
-    <div className="w-80 bg-[#0c1626]/95 border-l border-white/8 p-5 flex flex-col gap-6 shadow-xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20 [contain:layout_paint]">
+    <div className="w-80 bg-card border-l border-border p-4 flex flex-col gap-5 shadow-xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20 [contain:layout_paint]">
       
       <button 
         onClick={() => setCollapsed(true)}
@@ -71,7 +71,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
           <MousePointerClick size={18} /> Le tue Selezioni
         </h2>
         
-        <div className="space-y-3 bg-black/25 border border-white/8 p-3 rounded-xl text-sm">
+        <div className="space-y-3 bg-muted/40 border border-border p-3 rounded-xl text-sm">
           <div className="flex flex-col gap-1">
             <span className="font-medium text-muted-foreground flex items-center gap-1">
               <MapPin size={14} /> Sorgente:
@@ -109,7 +109,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
           <Play size={18} /> Azioni
         </h2>
         
-        <div className="bg-black/25 border border-white/8 p-4 rounded-xl flex-1 flex flex-col gap-4">
+        <div className="bg-muted/40 border border-border p-4 rounded-xl flex-1 flex flex-col gap-4">
 
           {/* FASE SETUP MANUALE */}
           {phase === 'SETUP' && (() => {
@@ -172,14 +172,14 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                 <button 
                   disabled={!selectedTerritoryId || activePlayer.armiesToPlace <= 0}
                   onClick={() => selectedTerritoryId && draftArmies(gameId, selectedTerritoryId, 1)}
-                  className="flex-1 py-3 bg-primary text-primary-foreground rounded-md text-sm font-bold shadow-sm disabled:opacity-50 hover:bg-primary/90 transition-transform active:scale-95 flex justify-center items-center gap-1 tabular-nums"
+                  className="flex-1 py-3 bg-primary text-primary-foreground rounded-md text-sm font-bold shadow-sm hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed disabled:shadow-none transition-transform active:scale-95 flex justify-center items-center gap-1 tabular-nums"
                 >
                   <Plus size={16} /> 1
                 </button>
                 <button 
                   disabled={!selectedTerritoryId || activePlayer.armiesToPlace <= 0}
                   onClick={() => selectedTerritoryId && draftArmies(gameId, selectedTerritoryId, Math.min(5, activePlayer.armiesToPlace))}
-                  className="flex-1 py-3 bg-secondary text-secondary-foreground border border-white/10 rounded-md text-sm font-bold shadow-sm disabled:opacity-50 hover:bg-secondary/80 transition-transform active:scale-95 flex justify-center items-center gap-1 tabular-nums"
+                  className="flex-1 py-3 bg-secondary text-secondary-foreground border border-border rounded-md text-sm font-bold shadow-sm hover:bg-secondary/80 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed disabled:shadow-none transition-transform active:scale-95 flex justify-center items-center gap-1 tabular-nums"
                   title="Oppure Shift+click direttamente sul territorio"
                 >
                   +5
@@ -187,7 +187,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                 <button 
                   disabled={!selectedTerritoryId || activePlayer.armiesToPlace <= 0}
                   onClick={() => selectedTerritoryId && draftArmies(gameId, selectedTerritoryId, activePlayer.armiesToPlace)}
-                  className="flex-1 py-3 bg-primary/80 border-2 border-primary text-primary-foreground rounded-md text-sm font-black uppercase tracking-widest shadow-sm disabled:opacity-50 hover:bg-primary transition-transform active:scale-95 flex justify-center items-center gap-1"
+                  className="flex-1 py-3 bg-primary/85 border border-primary text-primary-foreground rounded-md text-sm font-black uppercase tracking-widest shadow-sm hover:bg-primary disabled:bg-muted disabled:text-muted-foreground disabled:border-border disabled:cursor-not-allowed disabled:shadow-none transition-transform active:scale-95 flex justify-center items-center gap-1"
                 >
                   Tutte
                 </button>
@@ -245,7 +245,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
               <button 
                 disabled={!selectedTerritoryId || !targetTerritoryId || sourceArmies <= 1}
                 onClick={() => selectedTerritoryId && targetTerritoryId && declareAttack(gameId, selectedTerritoryId, targetTerritoryId, maxDice)}
-                className="w-full py-3 bg-destructive text-destructive-foreground rounded-md text-sm font-black shadow-sm disabled:opacity-50 hover:bg-destructive/90 transition-transform active:scale-95 uppercase tracking-wide flex justify-center items-center gap-2"
+                className="w-full py-3 bg-destructive text-destructive-foreground rounded-md text-sm font-black shadow-sm hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed disabled:shadow-none transition-transform active:scale-95 uppercase tracking-wide flex justify-center items-center gap-2"
               >
                 <Swords size={18} /> Attacca ({maxDice} {maxDice === 1 ? 'Dado' : 'Dadi'})
               </button>
@@ -253,7 +253,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
               <button 
                 disabled={!validPair}
                 onClick={() => selectedTerritoryId && targetTerritoryId && blitzAttack(gameId, selectedTerritoryId, targetTerritoryId, 1)}
-                className="w-full py-2.5 bg-amber-600 text-white rounded-md text-xs font-black shadow-sm disabled:opacity-50 hover:bg-amber-500 transition-transform active:scale-95 uppercase tracking-wider flex justify-center items-center gap-1.5"
+                className="w-full py-2.5 bg-amber-600 text-white rounded-md text-xs font-black shadow-sm hover:bg-amber-500 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed disabled:shadow-none transition-transform active:scale-95 uppercase tracking-wider flex justify-center items-center gap-1.5"
                 title="Risolvi subito il combattimento fino alla conquista o a 1 armata residua"
               >
                 <Zap size={14} /> Blitz fino a conquista

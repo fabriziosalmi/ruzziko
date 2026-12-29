@@ -5,12 +5,12 @@ import { audioManager } from '../lib/audio';
 import { Swords, Plus, ArrowRight, ShieldAlert, Hourglass, MoveRight } from 'lucide-react';
 
 const PHASE_VERB: Record<string, { verb: string; icon: LucideIcon; tone: string }> = {
-  DRAFT:        { verb: 'Schiera rinforzi',     icon: Plus,        tone: 'from-amber-500 to-orange-600' },
-  ATTACK:       { verb: 'Scegli un attacco',    icon: Swords,      tone: 'from-red-500 to-rose-700' },
-  DEFEND:       { verb: 'Difenditi',            icon: ShieldAlert, tone: 'from-rose-500 to-red-700' },
-  POST_CONQUEST:{ verb: 'Sposta le armate',     icon: MoveRight,   tone: 'from-emerald-500 to-green-700' },
-  FORTIFY:      { verb: 'Sposta o termina',     icon: ArrowRight,  tone: 'from-blue-500 to-indigo-700' },
-  SETUP:        { verb: 'Schieramento iniziale',icon: Plus,        tone: 'from-amber-400 to-amber-600' },
+  DRAFT:        { verb: 'Schiera rinforzi',     icon: Plus,        tone: 'from-amber-600 to-orange-700' },
+  ATTACK:       { verb: 'Scegli un attacco',    icon: Swords,      tone: 'from-red-600 to-rose-800' },
+  DEFEND:       { verb: 'Difenditi',            icon: ShieldAlert, tone: 'from-rose-600 to-red-800' },
+  POST_CONQUEST:{ verb: 'Sposta le armate',     icon: MoveRight,   tone: 'from-emerald-600 to-green-800' },
+  FORTIFY:      { verb: 'Sposta o termina',     icon: ArrowRight,  tone: 'from-blue-600 to-indigo-800' },
+  SETUP:        { verb: 'Schieramento iniziale',icon: Plus,        tone: 'from-amber-600 to-amber-700' },
 };
 
 /**

@@ -1,5 +1,5 @@
 import { Continent, Territory } from './Map';
-import { MapData } from './MapFactory';
+import { MapData } from './Map';
 
 // Auto-generated from maps/rome.svg via scripts/parseRome.ts. Do not hand-edit:
 // regenerate with `npx ts-node scripts/parseRome.ts`.

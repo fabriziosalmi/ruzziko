@@ -1,5 +1,5 @@
 import { Continent, Territory } from './Map';
-import { MapId } from './MapFactory';
+import { MapId } from './Map';
 
 export const getComplexTestMap = () => {
   return {

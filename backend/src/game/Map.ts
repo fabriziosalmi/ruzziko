@@ -1,3 +1,12 @@
+export type MapId = 'world' | 'europe' | 'italy' | 'rome' | 'test_map';
+
+export interface MapData {
+  id: MapId;
+  name: string;
+  continents: Continent[];
+  territories: Territory[];
+}
+
 export class Territory {
   public ownerId: string | null = null;
   public armies: number = 0;

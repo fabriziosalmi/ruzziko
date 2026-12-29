@@ -91,6 +91,7 @@ function App() {
   const isAdmin = user?.role === 'ADMIN';
   const isHost = Boolean(user?.username && gameData?.hostId === user.username);
   const canManageRoom = isAdmin || isHost;
+  const isLobby = Boolean(gameData && gameData.phase === 'SETUP' && !gameData.setupSubPhase);
 
   // Auto-rejoin / deep-link when landing on /room/:roomId (including after F5 or login)
   useEffect(() => {
@@ -341,8 +342,8 @@ function App() {
               onClick={() => togglePause(activeGameId)}
               className={`p-2 border rounded-lg transition-all ${
                 gameData.paused
-                  ? 'border-emerald-500/50 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
-                  : 'border-amber-500/40 text-amber-400 hover:bg-amber-500/10'
+                  ? 'border-emerald-500/50 text-emerald-600 bg-emerald-500/15 hover:bg-emerald-500/25'
+                  : 'border-amber-500/50 text-amber-600 bg-amber-500/10 hover:bg-amber-500/20'
               }`}
               title={gameData.paused ? 'Riprendi partita' : 'Metti in pausa la partita'}
               aria-label={gameData.paused ? 'Riprendi partita' : 'Metti in pausa la partita'}
@@ -376,7 +377,7 @@ function App() {
         </div>
       </div>
 
-      {connected && <TurnBanner />}
+      {connected && !isLobby && <TurnBanner />}
 
       {connected && gameData?.paused && (
         <div className="bg-amber-500/15 border-b border-amber-500/40 text-amber-200 px-4 py-2 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-3 shrink-0 z-20">
@@ -414,7 +415,7 @@ function App() {
               <div className="flex gap-3">
                 <input
                   placeholder="es. ALFA-42"
-                  className="flex-1 px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 uppercase tracking-widest"
+                  className="flex-1 px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 uppercase placeholder:normal-case tracking-widest"
                   value={gameId} onChange={e => setGameId(e.target.value.toUpperCase())}
                 />
                 <button
@@ -445,8 +446,8 @@ function App() {
         <div className="flex-1 flex flex-col relative overflow-hidden bg-[#060d1f] bg-tactical-animated">
           
           <div className="flex-1 flex overflow-hidden">
-            {/* Colonna Sinistra: Info di gioco e Giocatori */}
-            <GameInfoSidebar gameId={activeGameId} />
+            {/* Colonna Sinistra: Info di gioco e Giocatori (nascosta in lobby) */}
+            {!isLobby && <GameInfoSidebar gameId={activeGameId} />}
             
             {/* Colonna Centrale: Mappa SVG (o lobby se la partita non è iniziata) */}
             <div className="flex-1 flex flex-col items-center justify-center p-2 overflow-auto relative">
@@ -455,8 +456,8 @@ function App() {
               ) : gameData?.territories && gameData.territories.length > 0 ? (
                 <MapViewport>
                 <Suspense fallback={
-                  <div className="flex flex-col items-center gap-3 text-muted-foreground">
-                    <div className="w-10 h-10 border-4 border-muted border-t-primary rounded-full animate-spin" />
+                  <div className="flex flex-col items-center gap-3 text-slate-200">
+                    <div className="w-10 h-10 border-4 border-white/20 border-t-primary rounded-full animate-spin" />
                     <span className="text-sm font-semibold animate-pulse">Caricamento mappa…</span>
                   </div>
                 }>
@@ -501,14 +502,14 @@ function App() {
               )}
             </div>
             
-            {/* Colonna Destra: Controlli e Azioni */}
-            <GameControls gameId={activeGameId} />
+            {/* Colonna Destra: Controlli e Azioni (nascosta in lobby) */}
+            {!isLobby && <GameControls gameId={activeGameId} />}
           </div>
 
           <DiceArena />
 
           {/* Slim Cartographic Status Strip */}
-          <div className="h-9 bg-[#0a1322] border-t border-white/8 flex items-center justify-between px-4 shrink-0 text-[11px] font-medium text-muted-foreground z-30 relative gap-4 [contain:layout_paint]">
+          <div className="h-9 bg-card border-t border-border flex items-center justify-between px-4 shrink-0 text-[11px] font-medium text-muted-foreground z-30 relative gap-4 [contain:layout_paint]">
             <div className="flex items-center gap-2 shrink-0">
               <Wifi size={11} className="text-emerald-500" />
               <span className="font-mono uppercase tracking-wider text-foreground/80 text-[10px]">
@@ -559,6 +560,7 @@ function App() {
               <button 
                 onClick={() => setIsAdminModalOpen(false)}
                 className="text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted"
+                aria-label="Chiudi"
               >
                 <X size={20} />
               </button>

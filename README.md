@@ -1,88 +1,104 @@
-# Ruzziko Tactical Engine
+# Ruzziko
 
-A "modern", real-time, browser-based tactical conquest game engine built from the ground up for solid multiplayer gameplay and exceptional user experience. 
+Real-time, browser-based multiplayer tactical conquest engine built with TypeScript, Socket.io, Prisma/SQLite, React, and Vite.
 
-Ruzziko is designed as an autonomous, self-hosted web application capable of running on minimal hardware while delivering fluid 60FPS UI.
+Ruzziko is self-hosted, single-origin in production via nginx, and runs comfortably on minimal hardware with zero external runtime dependencies.
+
+## Features
+
+### Gameplay & Rules
+- **Authoritative real-time engine**: Server-enforced phases (`SETUP`, `DRAFT`, `ATTACK`, `DEFEND`, `POST_CONQUEST`, `FORTIFY`, `FINISHED`) with per-socket state sanitization (opponents never see your cards, secret objective, or attacker dice values during `DEFEND`).
+- **Rule presets**: Choose between **RisiKo! Italiano (3v3)** (defender rolls up to 3 dice) and **Risk Internazionale (3v2)** (defender rolls up to 2 dice) when starting a room.
+- **Exact combat odds & Blitz**: Memoized dynamic-programming win probability and expected-loss preview during `ATTACK`, plus an authoritative `attack_blitz` command that resolves rounds until conquest or a 1-army floor.
+- **Multiple vector maps**: **World**, **Europe**, **Italy**, and **Rome** (57 districts/quarters), lazy-loaded as separate chunks and validated for bidirectionality and connectivity at startup.
+- **Cards, objectives & AI bots**: Italian fixed card trades (`4 / 6 / 8 / 10 / 12` plus `+2` owned-territory bonus), secret objectives with a Peek-to-Reveal progress card, and autonomous AI bots with front-line drafting, favorable-attack heuristics, and interior-to-frontline fortification.
+- **Match persistence & resilience**: Debounced live-game snapshots in SQLite (`LiveGame`) with immediate flush on `SIGTERM`/`SIGINT`, persistent **Pause / Resume**, match history export (JSON), and per-player dice-luck statistics (`diceStats` vs 3.50 expected).
+
+### Room Experience & UI/UX
+- **Room host & invite flow**: First human player becomes room `hostId` (can add bots and start matches without global admin privileges). Deep-link URLs (`/room/:roomId`) auto-rejoin on refresh or post-login, with 1-click **Apri una nuova tavola** room creation and invite-link copy.
+- **Two cartographic themes**: **War Room** (matte deep sea, default) and **Atlante Storico** (warm parchment daylight), persisted in `localStorage`.
+- **Tactile map navigation**: Reusable `MapViewport` with wheel zoom (1x to 4x), pointer drag pan, toolbar controls, and `R` reset; curved quadratic Bezier sea routes; `Shift+click` fast `+5` drafting; paired duel `DiceArena` (`>` / `<=`) with `Esc` dismiss and `prefers-reduced-motion` support.
+- **Table QoL**: Optional `https://` voice-room link button (`LobbyView` and header), reactive tab title (`● Tocca a te!`), `+60s` courtesy button when a turn timer is low, procedural Web Audio cues with persistent mute toggle, and installable PWA manifest.
+
+### Security & Hardening
+- **Auth & access control**: HS256 JWT authentication on HTTP and Socket.io handshakes, IP rate limiting on auth endpoints, per-socket token bucket rate limiting (25 events/s sustained, burst 50), optional `INVITE_CODE` on registration, and fail-closed `ADMIN_EMAIL`.
+- **Production defaults**: Non-root backend container (`USER node`), SQLite WAL mode with `synchronous=NORMAL`, `busy_timeout=5000`, and `foreign_keys=ON`, deep `/healthz` (`SELECT 1`), strict CSP and security headers in nginx, and zero `any` types across `backend/src` and `frontend/src`.
 
 ## Tech Stack
-- **Backend:** Node.js, Express, Socket.io, SQLite (via Prisma), Jest (for TDD).
-- **Frontend:** React, Vite, Zustand (for decoupled state management), TailwindCSS (v4), Lucide Icons.
-- **Infrastructure:** Docker & Docker Compose (Production-ready multi-stage setup).
+- **Backend**: Node.js 20, Express 5, Socket.io 4, Prisma 5 (SQLite WAL), Jest 30, TypeScript.
+- **Frontend**: React 19, React Router 7, Vite 8, Zustand 5, Tailwind CSS v4, Lucide Icons, TypeScript.
+- **Deployment**: Multi-stage Docker & Docker Compose with nginx 1.27-alpine.
 
-## Core Engine Features
+## Quick Start (Development)
 
-### Gameplay & Logic
-- **Real-Time Multiplayer:** WebSocket synchronization with authoritative backend engine. No client-side state cheating.
-- **Heuristic AI Bots:** Integrated server-side autonomous bots capable of frontline drafting and favorable attack heuristic evaluation.
-- **Strict Rule Enforcement:** Game states strictly managed (Draft, Attack, Defend, Post-Conquest, Fortify). Backend math enforces valid dice constraints, army movements, and continent bonuses.
-- **Multiple SVG Maps:** Extensible map system. Currently ships with highly detailed vector maps for: **World**, **Europe**, **Italy**, and **Rome**.
-- **Card System & Objectives:** Dynamic secret objectives and card trading system (3 identical symbols, 1 of each, or Jolly combinations).
-- **Match History Export:** Backend logs end-of-game snapshots into SQLite. Frontend provides a 1-click JSON export of the final map state.
-
-### Aesthetics & UX 
-
-- **Glassmorphism UI:** Premium translucent styling (`backdrop-blur-2xl`), deep shadow filters, and slick micro-animations.
-- **Vector Map Glowing & Overlays:** SVGs dynamically react to selection. Source territories glow via CSS `brightness` and `saturate` filters. Connection paths project animated flow-lines (`animate-dash-flow`) directly onto the map.
-- **3D Physics-like Dice Arena:** Synthetic 3D dice overlay rendered on combat with precise shadow boxing and localized shakes.
-- **Web Audio API Feedback:** Zero-asset procedural audio. Features synthetic dice clacks (via noise buffers and oscillators) and a deep sub-bass drop on successful territory conquest. Triumphant A-Major arpeggio triggered on game victory.
-- **Frictionless Controls:** "Draft All", "Move All (-1)", and pre-calculated dynamic dice caps to eliminate repetitive clicking during late-game scenarios.
-- **Event Ticker:** Terminal-style multi-line event log ticker anchored to the bottom bar.
-
-### Security & Architecture
-- **Stateless Auth:** JWT handshakes (HS256) upon WebSocket upgrade.
-- **Rate Limiting:** IP-based throttling for authentication endpoints.
-- **Type Safety:** 100% end-to-end TypeScript compilation with `shared/types.ts` enforcing strict DTO contracts between backend and client.
-
-## How to run (Development)
-
-You can run the entire stack using Docker Compose:
+Using Docker Compose:
 
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
-This will start:
-- Backend on `http://localhost:3000`
-- Frontend on `http://localhost:5173`
+- Backend: `http://localhost:3000`
+- Frontend: `http://localhost:5173`
 
-### Manual setup (without Docker)
+Without Docker:
 
-**Backend:**
 ```bash
+# Backend
 cd backend
-npm install
+npm ci
+npx prisma generate
 npx prisma db push
 npm run dev
-```
 
-**Frontend:**
-```bash
+# Frontend (separate terminal)
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-## Configuration
+## Production Deployment (Docker Compose)
 
-Copy `backend/.env.example` to `backend/.env` and edit:
-- `JWT_SECRET` — required in production
-- `JWT_EXPIRES_IN` — token TTL, default `24h`
-- `CORS_ORIGIN` — comma-separated list of allowed origins
-- `ADMIN_EMAIL` — email auto-promoted to ADMIN role on register
-
-## Production deployment (Docker)
-
-The repo ships a multi-stage prod stack at [`docker-compose.prod.yml`](docker-compose.prod.yml):
-
-- **backend** — Node 20 (debian-slim), TypeScript compiled to `dist/`, Prisma client generated against SQLite, `prisma db push` at startup, healthcheck on `/healthz`. SQLite WAL files live in the `ruzziko-db` named volume mounted at `/data`.
-- **frontend** — Vite static build served by nginx 1.27-alpine. nginx proxies `/api/` and `/socket.io/` (with WebSocket upgrade + 1h read timeout for AFK timers) to `backend:3000`, so the public surface is single-origin and CORS-free.
-
-Cloudflare Tunnel should target the **frontend** service (port `${HTTP_PORT:-8080}` on the host). The backend is on the internal compose network only.
+The production stack in [`docker-compose.prod.yml`](docker-compose.prod.yml) runs:
+- **backend**: Compiled TypeScript (`dist/`) as non-root `USER node`, SQLite WAL database on the `ruzziko-db` volume mounted at `/data`, healthcheck on `/healthz`.
+- **frontend**: Static Vite build served by nginx, proxying `/api/` and `/socket.io/` (WebSocket upgrade, 1h timeouts) to `backend:3000` on a single origin with CSP and security headers.
 
 ```bash
-cp .env.prod.example .env       # set JWT_SECRET, CORS_ORIGIN, ADMIN_EMAIL
+cp .env.prod.example .env
+# Set JWT_SECRET (required), CORS_ORIGIN (required), and optional INVITE_CODE / ADMIN_EMAIL / HTTP_PORT
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml logs -f
 ```
 
-Backups: take an atomic SQLite snapshot instead of tarring a live WAL file directly (e.g. `docker compose -f docker-compose.prod.yml exec backend node -e "const { PrismaClient } = require('@prisma/client'); const p = new PrismaClient(); p.\$executeRawUnsafe(\"VACUUM INTO '/data/backup.db'\").finally(() => p.\$disconnect());"` and copy `/data/backup.db` out of the volume, or stop the stack briefly before running `tar`).
+### Configuration
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `JWT_SECRET` | Yes (prod) | dev fallback | Strong random secret used to sign JWTs |
+| `CORS_ORIGIN` | Yes (prod) | `http://localhost` | Comma-separated list of allowed origins |
+| `JWT_EXPIRES_IN` | No | `24h` | JWT expiration duration |
+| `INVITE_CODE` | No | empty (open) | If set, required on `/api/auth/register` |
+| `ADMIN_EMAIL` | No | empty (disabled) | If set, matching email receives `ADMIN` role on registration |
+| `HTTP_PORT` | No | `8080` | Host port exposed by nginx |
+
+### Atomic SQLite Backup
+
+Avoid tarring a live WAL database directly. Use `VACUUM INTO` via Prisma and copy the resulting file out of the volume:
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend node -e "const { PrismaClient } = require('@prisma/client'); const p = new PrismaClient(); p.\$executeRawUnsafe(\"VACUUM INTO '/data/backup.db'\").finally(() => p.\$disconnect());"
+docker compose -f docker-compose.prod.yml cp backend:/data/backup.db ./ruzziko-backup.db
+```
+
+## Verification Checks
+
+```bash
+# Backend
+cd backend && npx tsc --noEmit && npm run build && npm test -- --ci
+
+# Frontend
+cd frontend && npm run lint && npm run build
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
