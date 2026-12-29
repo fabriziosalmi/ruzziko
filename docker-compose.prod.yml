@@ -1,0 +1,78 @@
+name: ruzziko
+
+# Production stack: backend (Node + SQLite) + frontend (nginx, serves SPA &
+# proxies /api & /socket.io to the backend on the internal network).
+#
+# Cloudflare Tunnel should target this stack's `frontend` service. Run cloudflared
+# either as a sibling LXC, on the host, or as an extra service in this file.
+#
+# Required env (use a `.env` next to this file or `--env-file`):
+#   JWT_SECRET     — strong random string, REQUIRED
+#   CORS_ORIGIN    — comma-separated list of public origins (e.g. https://ruzziko.example.com)
+#
+# Optional env:
+#   JWT_EXPIRES_IN (default 24h)
+#   ADMIN_EMAIL    — first user with this email gets ADMIN role
+#   HTTP_PORT      — host port for the frontend (default 8080)
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ruzziko/backend:latest
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: file:/data/dev.db
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      INVITE_CODE: ${INVITE_CODE:-}
+      PORT: 3000
+    volumes:
+      - ruzziko-db:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - ruzziko
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        # Empty == same-origin (nginx in this container proxies /api & /socket.io
+        # to backend:3000). Override only if you want the SPA to call a separate
+        # API host directly (bypassing the nginx proxy).
+        VITE_API_URL: ""
+    image: ruzziko/frontend:latest
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - ruzziko
+
+volumes:
+  ruzziko-db:
+    # SQLite WAL files (dev.db, dev.db-wal, dev.db-shm) live here.
+
+networks:
+  ruzziko:
+    driver: bridge

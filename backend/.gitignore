@@ -1,0 +1,17 @@
+node_modules
+# Keep environment variables out of version control
+.env
+.env.*
+!.env.example
+
+# SQLite databases (never commit)
+*.db
+*.db-shm
+*.db-wal
+prisma/migrations/dev.db*
+
+# Build output
+dist/
+build/
+
+/src/generated/prisma

@@ -1,0 +1,52 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  email     String?  @unique
+  password  String
+  role      String   @default("USER") // 'USER' or 'ADMIN'
+  elo       Int      @default(1000)
+  createdAt DateTime @default(now())
+
+  gameHistories GameHistoryPlayer[]
+}
+
+model GameHistory {
+  id        String   @id @default(uuid())
+  mapId     String
+  winnerId  String?
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+  stateJson String?  // Stores the final state or replay data
+
+  players   GameHistoryPlayer[]
+}
+
+model GameHistoryPlayer {
+  id            String   @id @default(uuid())
+  gameHistoryId String
+  userId        String?  // Nullable for AI bots
+  botName       String?  // If it's a bot
+  color         String
+  isWinner      Boolean  @default(false)
+
+  gameHistory   GameHistory @relation(fields: [gameHistoryId], references: [id], onDelete: Cascade)
+  user          User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model LiveGame {
+  id        String   @id
+  stateJson String
+  updatedAt DateTime @updatedAt
+}
