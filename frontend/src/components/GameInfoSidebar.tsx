@@ -37,7 +37,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
 
   if (collapsed) {
     return (
-      <div className="w-12 bg-black/40 backdrop-blur-2xl border-r border-white/10 flex flex-col items-center py-4 gap-4 shadow-2xl shrink-0 transition-all duration-300 relative z-20">
+      <div className="w-12 bg-[#0c1626]/95 border-r border-white/8 flex flex-col items-center py-4 gap-4 shadow-xl shrink-0 transition-all duration-300 relative z-20">
         <button 
           onClick={() => setCollapsed(false)}
           className="p-1.5 hover:bg-white/10 rounded-full transition-colors mb-4 text-white/70 hover:text-white"
@@ -65,7 +65,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
   }
 
   return (
-    <div className="w-80 bg-black/40 backdrop-blur-2xl border-r border-white/10 p-5 flex flex-col gap-6 shadow-2xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20">
+    <div className="w-80 bg-[#0c1626]/95 border-r border-white/8 p-5 flex flex-col gap-6 shadow-xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20">
       
       <button 
         onClick={() => setCollapsed(true)}

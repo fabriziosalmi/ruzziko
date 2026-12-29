@@ -22,7 +22,7 @@ export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
   const labelR = Math.max(ROME_VIEWBOX.w, ROME_VIEWBOX.h) * 0.012;
 
   return (
-    <div className="w-full max-w-5xl mx-auto rounded-3xl bg-black/20 backdrop-blur-sm border border-white/10 p-6 relative shadow-[0_0_50px_rgba(0,0,0,0.5)]">
+    <div className="w-full max-w-5xl mx-auto rounded-2xl bg-[#0b1626]/70 border border-white/10 p-4 relative shadow-2xl">
       <svg viewBox={viewBox} className="w-full max-h-[80vh] h-auto">
         <g>
           {ROME_SHAPES.map(shape => {

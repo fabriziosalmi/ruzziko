@@ -31,7 +31,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
 
   if (collapsed) {
     return (
-      <div className="w-12 bg-black/40 backdrop-blur-2xl border-l border-white/10 flex flex-col items-center py-4 gap-4 shadow-2xl shrink-0 transition-all duration-300 relative z-20">
+      <div className="w-12 bg-[#0c1626]/95 border-l border-white/8 flex flex-col items-center py-4 gap-4 shadow-xl shrink-0 transition-all duration-300 relative z-20">
         <button 
           onClick={() => setCollapsed(false)}
           className="p-1.5 hover:bg-white/10 rounded-full transition-colors mb-4 text-white/70 hover:text-white"
@@ -58,7 +58,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
   };
 
   return (
-    <div className="w-80 bg-black/40 backdrop-blur-2xl border-l border-white/10 p-5 flex flex-col gap-6 shadow-2xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20">
+    <div className="w-80 bg-[#0c1626]/95 border-l border-white/8 p-5 flex flex-col gap-6 shadow-xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20">
       
       <button 
         onClick={() => setCollapsed(true)}
@@ -175,9 +175,17 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                 <button 
                   disabled={!selectedTerritoryId || activePlayer.armiesToPlace <= 0}
                   onClick={() => selectedTerritoryId && draftArmies(gameId, selectedTerritoryId, 1)}
-                  className="flex-1 py-3 bg-primary text-primary-foreground rounded-md text-sm font-bold shadow-sm disabled:opacity-50 hover:bg-primary/90 transition-transform active:scale-95 flex justify-center items-center gap-1"
+                  className="flex-1 py-3 bg-primary text-primary-foreground rounded-md text-sm font-bold shadow-sm disabled:opacity-50 hover:bg-primary/90 transition-transform active:scale-95 flex justify-center items-center gap-1 tabular-nums"
                 >
                   <Plus size={16} /> 1
+                </button>
+                <button 
+                  disabled={!selectedTerritoryId || activePlayer.armiesToPlace <= 0}
+                  onClick={() => selectedTerritoryId && draftArmies(gameId, selectedTerritoryId, Math.min(5, activePlayer.armiesToPlace))}
+                  className="flex-1 py-3 bg-secondary text-secondary-foreground border border-white/10 rounded-md text-sm font-bold shadow-sm disabled:opacity-50 hover:bg-secondary/80 transition-transform active:scale-95 flex justify-center items-center gap-1 tabular-nums"
+                  title="Oppure Shift+click direttamente sul territorio"
+                >
+                  +5
                 </button>
                 <button 
                   disabled={!selectedTerritoryId || activePlayer.armiesToPlace <= 0}

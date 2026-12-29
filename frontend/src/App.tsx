@@ -22,7 +22,7 @@ import { GameInfoSidebar } from './components/GameInfoSidebar';
 import { DiceArena } from './components/DiceArena';
 import { MapViewport } from './components/MapViewport';
 import { audioManager } from './lib/audio';
-import { Shield, Settings, X, Plus, LogOut, Play, Pause, Mic, Volume2, VolumeX, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
+import { Shield, Settings, X, Plus, LogOut, Play, Pause, Mic, Volume2, VolumeX, Wifi, Activity, User, Signal } from 'lucide-react';
 
 const MAP_REGISTRY = [
   { id: 'italy', label: 'Italia', className: 'bg-green-600 hover:bg-green-700' },
@@ -42,8 +42,10 @@ function App() {
   const socket = useGameStore(s => s.socket);
   const gameData = useGameStore(s => s.gameData);
   const selectTerritory = useGameStore(s => s.selectTerritory);
+  const draftArmies = useGameStore(s => s.draftArmies);
   const clearSelection = useGameStore(s => s.clearSelection);
   const selectedTerritoryId = useGameStore(s => s.selectedTerritoryId);
+  const shiftHeldRef = useRef(false);
   const togglePause = useGameStore(s => s.togglePause);
   const startGame = useGameStore(s => s.startGame);
   const [audioEnabled, setAudioEnabled] = useState(() => audioManager.isEnabled());
@@ -99,9 +101,10 @@ function App() {
     navigate('/');
   };
 
-  // Global Escape shortcut: close admin modal first, otherwise clear map selection
+  // Global keyboard helpers: Escape closes modal/clears selection; Shift enables +5 draft clicks
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') shiftHeldRef.current = true;
       if (e.key !== 'Escape') return;
       if (isAdminModalOpen) {
         setIsAdminModalOpen(false);
@@ -109,9 +112,28 @@ function App() {
         clearSelection();
       }
     };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') shiftHeldRef.current = false;
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
   }, [isAdminModalOpen, clearSelection]);
+
+  const handleTerritoryClick = (territoryId: string) => {
+    if (shiftHeldRef.current && gameData && gameData.phase === 'DRAFT' && !gameData.paused) {
+      const activePlayer = gameData.players[gameData.currentPlayerIndex];
+      const t = gameData.territories.find(item => item.id === territoryId);
+      if (activePlayer && activePlayer.id === user?.username && t && t.ownerId === user.username && activePlayer.armiesToPlace > 0) {
+        draftArmies(activeGameId, territoryId, Math.min(5, activePlayer.armiesToPlace));
+        return;
+      }
+    }
+    selectTerritory(territoryId);
+  };
 
   // Ping measurement tied to socket connection and hidden-tab visibility
   useEffect(() => {
@@ -383,31 +405,31 @@ function App() {
                 {gameData.mapId === 'italy' ? (
                   <ItalySvgMap 
                     territories={gameData.territories} 
-                    onTerritoryClick={selectTerritory} 
+                    onTerritoryClick={handleTerritoryClick} 
                     selectedTerritoryId={selectedTerritoryId}
                   />
                 ) : gameData.mapId === 'europe' ? (
                   <EuropeSvgMap 
                     territories={gameData.territories} 
-                    onTerritoryClick={selectTerritory} 
+                    onTerritoryClick={handleTerritoryClick} 
                     selectedTerritoryId={selectedTerritoryId}
                   />
                 ) : gameData.mapId === 'world' ? (
                   <WorldSvgMap
                     territories={gameData.territories}
-                    onTerritoryClick={selectTerritory}
+                    onTerritoryClick={handleTerritoryClick}
                     selectedTerritoryId={selectedTerritoryId}
                   />
                 ) : gameData.mapId === 'rome' ? (
                   <RomeSvgMap
                     territories={gameData.territories}
-                    onTerritoryClick={selectTerritory}
+                    onTerritoryClick={handleTerritoryClick}
                     selectedTerritoryId={selectedTerritoryId}
                   />
                 ) : (
                   <TestSvgMap
                     territories={gameData.territories}
-                    onTerritoryClick={selectTerritory}
+                    onTerritoryClick={handleTerritoryClick}
                     selectedTerritoryId={selectedTerritoryId}
                   />
                 )}
@@ -426,61 +448,35 @@ function App() {
 
           <DiceArena />
 
-          {/* Footer Informativo & Ticker Log */}
-          <div className="h-16 bg-card border-t border-border flex items-center justify-between px-6 shrink-0 text-xs font-semibold text-muted-foreground z-30 relative">
-            {/* Left: Engine & Game Status */}
-            <div className="flex flex-col gap-1 w-48 shrink-0">
-              <div className="flex items-center gap-1.5" title="Ruzziko Real-Time Engine">
-                <Zap size={14} className="text-primary/70" />
-                <span className="text-primary tracking-widest uppercase font-black">ruzziko engine</span>
-              </div>
-              <div className="flex items-center gap-2 mt-1">
-                <div className="relative flex items-center justify-center" title="Connesso">
-                  <Wifi size={12} className="text-emerald-500 animate-pulse" />
-                </div>
-                <span className="font-mono bg-muted px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider border border-border/50 truncate">
-                  {activeGameId || 'IDLE'}
-                </span>
-                <div className="flex gap-0.5 ml-auto" title={`Giocatori: ${gameData?.players?.length || 0}/8`}>
-                  {Array.from({ length: 8 }).map((_, i) => (
-                    <div 
-                      key={i} 
-                      className={`w-1.5 h-1.5 rounded-full ${i < (gameData?.players?.length || 0) ? 'bg-primary' : 'bg-muted-foreground/20'}`}
-                    />
-                  ))}
-                </div>
-              </div>
+          {/* Slim Cartographic Status Strip */}
+          <div className="h-9 bg-[#0a1322] border-t border-white/8 flex items-center justify-between px-4 shrink-0 text-[11px] font-medium text-muted-foreground z-30 relative gap-4">
+            <div className="flex items-center gap-2 shrink-0">
+              <Wifi size={11} className="text-emerald-500" />
+              <span className="font-mono uppercase tracking-wider text-foreground/80 text-[10px]">
+                {activeGameId || 'IDLE'}
+              </span>
             </div>
 
-            {/* Center: Event Ticker */}
-            <div className="flex-1 mx-8 h-full flex flex-col justify-center overflow-hidden border-x border-border/50 px-6">
-              <div className="flex flex-col justify-end space-y-1 h-full py-1.5 overflow-hidden">
-                {gameData?.logs?.slice(-3).map((log: { time: number, msg: string }, idx: number, arr: unknown[]) => {
-                  const timeStr = new Date(log.time).toLocaleTimeString('it-IT', { hour: '2-digit', minute:'2-digit', second:'2-digit' });
-                  const isLatest = idx === arr.length - 1;
-                  return (
-                    <div key={idx} className={`flex gap-3 items-center font-mono text-[11px] leading-tight transition-opacity duration-300 ${isLatest ? 'text-foreground opacity-100' : 'text-muted-foreground opacity-50'}`}>
-                      <span className="text-primary/60 shrink-0">[{timeStr}]</span>
-                      <span className="truncate">{log.msg}</span>
-                    </div>
-                  );
-                })}
-                {(!gameData?.logs || gameData.logs.length === 0) && (
-                  <div className="text-muted-foreground italic text-center text-xs opacity-50 font-mono">In attesa di eventi tattici...</div>
-                )}
-              </div>
+            <div className="flex-1 min-w-0 truncate font-mono text-[11px]">
+              {gameData?.logs && gameData.logs.length > 0 ? (() => {
+                const latest = gameData.logs[gameData.logs.length - 1]!;
+                const timeStr = new Date(latest.time).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                return (
+                  <span className="truncate">
+                    <span className="text-primary/60 mr-2 tabular-nums">[{timeStr}]</span>
+                    <span className="text-foreground/90">{latest.msg}</span>
+                  </span>
+                );
+              })() : (
+                <span className="italic opacity-50">In attesa di eventi…</span>
+              )}
             </div>
 
-            {/* Right: User Info */}
-            <div className="flex items-center gap-2 w-48 justify-end shrink-0">
-              <div className="flex items-center gap-2 mr-4 border-r border-border/50 pr-4" title="Profilo Loggato">
-                {isAdmin ? <Shield size={14} className="text-amber-500" /> : <User size={14} className="text-primary/70" />}
-                <span className="font-mono bg-muted px-2 py-0.5 rounded text-[10px] tracking-wider border border-border/50">
-                  {user?.username}
-                </span>
-              </div>
-              <Activity size={14} className="text-primary/70" />
-              <span className="font-mono text-[10px] tracking-widest uppercase">v1.0.0</span>
+            <div className="flex items-center gap-2 shrink-0">
+              {isAdmin ? <Shield size={12} className="text-amber-500" /> : <User size={12} className="text-muted-foreground" />}
+              <span className="font-mono text-[10px] tracking-wider text-foreground/80">
+                {user?.username}
+              </span>
             </div>
           </div>
 
