@@ -1,10 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef, useState } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { audioManager } from '../lib/audio';
 import { Swords, Plus, ArrowRight, ShieldAlert, Hourglass, MoveRight } from 'lucide-react';
 
-const PHASE_VERB: Record<string, { verb: string; icon: any; tone: string }> = {
+const PHASE_VERB: Record<string, { verb: string; icon: LucideIcon; tone: string }> = {
   DRAFT:        { verb: 'Schiera rinforzi',     icon: Plus,        tone: 'from-amber-500 to-orange-600' },
   ATTACK:       { verb: 'Scegli un attacco',    icon: Swords,      tone: 'from-red-500 to-rose-700' },
   DEFEND:       { verb: 'Difenditi',            icon: ShieldAlert, tone: 'from-rose-500 to-red-700' },

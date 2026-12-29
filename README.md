@@ -85,4 +85,4 @@ docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml logs -f
 ```
 
-Backups: take an atomic SQLite snapshot instead of tarring a live WAL file directly (e.g. `docker compose -f docker-compose.prod.yml exec backend sh -c "node -e \"const s=require('sqlite3');const db=new s.Database('/data/dev.db');db.run(\\\"VACUUM INTO '/data/backup.db'\\\",e=>{if(e)throw e;db.close()});\""` and copy `/data/backup.db` out of the volume, or stop the stack briefly before running `tar`).
+Backups: take an atomic SQLite snapshot instead of tarring a live WAL file directly (e.g. `docker compose -f docker-compose.prod.yml exec backend node -e "const { PrismaClient } = require('@prisma/client'); const p = new PrismaClient(); p.\$executeRawUnsafe(\"VACUUM INTO '/data/backup.db'\").finally(() => p.\$disconnect());"` and copy `/data/backup.db` out of the volume, or stop the stack briefly before running `tar`).

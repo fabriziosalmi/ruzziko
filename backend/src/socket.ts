@@ -414,9 +414,10 @@ export const setupSockets = (io: Server) => {
 
     socket.on('setup_place', ({ gameId: rawId, territoryId }: { gameId: string, territoryId: string }) => {
       const gameId = normalizeGameId(rawId);
-      if (!gameId) return;
+      if (!gameId || typeof territoryId !== 'string') return;
       const game = games[gameId];
       if (!game) return;
+      if (game.paused) { socket.emit('error', 'La partita è in pausa'); return; }
       try {
         game.placeSetupArmy(auth.username, territoryId);
         broadcastGame(gameId, game);
