@@ -1,5 +1,5 @@
 import { Continent, Territory } from './Map';
-import { MapData } from './MapFactory';
+import { MapData } from './Map';
 
 export const getEuropeMap = (): MapData => {
   return {

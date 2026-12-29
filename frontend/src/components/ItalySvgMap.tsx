@@ -120,12 +120,18 @@ export const ItalySvgMap = ({ territories, onTerritoryClick, selectedTerritoryId
                 id={region.id}
                 d={region.d}
                 style={getStyle(region.id)}
-                className="hover:opacity-80 drop-shadow-sm"
+                className="hover:opacity-85"
               />
               <title>{region.title}</title>
-              {/* Badge Armate */}
-              <circle cx={region.cx} cy={region.cy} r="12" fill="#ffffff" stroke={getOwnerColor(getTerritory(region.id)?.ownerId ?? null)} strokeWidth="3" className="pointer-events-none drop-shadow-md transition-colors duration-300" />
-              <text x={region.cx} y={region.cy + 4.5} textAnchor="middle" fill="#111827" className="font-black text-[12px] pointer-events-none">
+            </g>
+          ))}
+        </g>
+
+        <g id="army-badges" className="pointer-events-none">
+          {regions.map((region) => (
+            <g key={`badge-${region.id}`}>
+              <circle cx={region.cx} cy={region.cy} r="12" fill="#ffffff" stroke={getOwnerColor(getTerritory(region.id)?.ownerId ?? null)} strokeWidth="3" />
+              <text x={region.cx} y={region.cy + 4.5} textAnchor="middle" fill="#111827" className="font-black text-[12px] tabular-nums">
                 {getArmies(region.id)}
               </text>
             </g>

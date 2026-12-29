@@ -56,7 +56,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
 
   if (collapsed) {
     return (
-      <div className="w-12 bg-[#0c1626]/95 border-r border-white/8 flex flex-col items-center py-4 gap-4 shadow-xl shrink-0 transition-all duration-300 relative z-20">
+      <div className="w-12 bg-card border-r border-border flex flex-col items-center py-4 gap-4 shadow-xl shrink-0 transition-all duration-300 relative z-20">
         <button 
           onClick={() => setCollapsed(false)}
           className="p-1.5 hover:bg-white/10 rounded-full transition-colors mb-4 text-white/70 hover:text-white"
@@ -84,7 +84,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
   }
 
   return (
-    <div className="w-80 bg-[#0c1626]/95 border-r border-white/8 p-5 flex flex-col gap-6 shadow-xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20 [contain:layout_paint]">
+    <div className="w-80 bg-card border-r border-border p-4 flex flex-col gap-5 shadow-xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20 [contain:layout_paint]">
       
       <button 
         onClick={() => setCollapsed(true)}
@@ -100,7 +100,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
           <Info size={18} /> Info Partita
         </h2>
         
-        <div className="space-y-3 bg-black/25 border border-white/8 p-3 rounded-xl">
+        <div className="space-y-2.5 bg-muted/40 border border-border p-3 rounded-xl">
           <div className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-muted-foreground">Fase Attuale:</span>
             <span className="bg-primary/10 text-primary px-2 py-1 rounded-md font-bold w-fit">
@@ -122,7 +122,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
 
           {phase !== 'SETUP' && (
             <div className="flex flex-wrap items-center gap-2 text-[11px] border-t pt-2">
-              <span className={`px-2 py-0.5 rounded font-mono ${gameData.settings?.maxDefenderDice === 2 ? 'bg-blue-500/15 text-blue-300' : 'bg-amber-500/15 text-amber-300'}`}>
+              <span className={`px-2 py-0.5 rounded font-mono font-semibold border ${gameData.settings?.maxDefenderDice === 2 ? 'bg-blue-500/15 border-blue-500/35 text-blue-500' : 'bg-amber-500/15 border-amber-500/35 text-amber-500'}`}>
                 {gameData.settings?.maxDefenderDice === 2 ? '3v2 Int.' : '3v3 ITA'}
               </span>
               {typeof gameData.deckCount === 'number' && (
@@ -131,7 +131,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
                 </span>
               )}
               {myPlayer && activePlayer?.id === myPlayer.id && (
-                <span className={`px-2 py-0.5 rounded font-semibold ${myPlayer.conqueredThisTurn ? 'bg-emerald-500/15 text-emerald-300' : 'bg-muted/60 text-muted-foreground'}`}>
+                <span className={`px-2 py-0.5 rounded font-semibold border ${myPlayer.conqueredThisTurn ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-500' : 'bg-muted/60 border-transparent text-muted-foreground'}`}>
                   {myPlayer.conqueredThisTurn ? '✓ Carta turno' : 'Carta: da prendere'}
                 </span>
               )}
@@ -185,24 +185,26 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
               onClick={() => setObjectivePinned(v => !v)}
               onMouseEnter={() => setObjectiveHover(true)}
               onMouseLeave={() => setObjectiveHover(false)}
-              className="w-full text-left bg-red-950/25 border border-red-500/25 hover:border-red-400/50 p-4 rounded-xl text-sm relative overflow-hidden transition-colors"
+              className="w-full text-left bg-muted/40 border border-red-500/35 hover:border-red-500/60 p-3.5 rounded-xl text-sm relative overflow-hidden transition-colors"
               aria-expanded={revealed}
             >
-              <div className="absolute top-2 right-2 border border-red-500/40 text-red-400/60 font-black text-[8px] uppercase tracking-widest px-1 py-0.5 rounded rotate-6 pointer-events-none">
-                Classified
-              </div>
               {revealed ? (
-                <div className="space-y-2.5 pr-10">
-                  <div className="italic text-red-100 leading-snug">{obj.description}</div>
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="italic text-foreground leading-snug">{obj.description}</span>
+                    <span className="border border-red-500/40 text-red-500 font-black text-[8px] uppercase tracking-widest px-1 py-0.5 rounded shrink-0">
+                      Segreto
+                    </span>
+                  </div>
                   {progressLabel && (
                     <div className="space-y-1">
-                      <div className="flex justify-between text-[10px] font-mono tabular-nums text-red-200/80">
+                      <div className="flex justify-between text-[10px] font-mono tabular-nums text-muted-foreground">
                         <span>Progresso</span>
                         <span>{progressLabel}</span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-black/40 overflow-hidden">
+                      <div className="h-1.5 rounded-full bg-background/60 overflow-hidden">
                         <div
-                          className="h-full bg-red-400 transition-all duration-300"
+                          className="h-full bg-red-500 transition-all duration-300"
                           style={{ width: `${progressPct}%` }}
                         />
                       </div>
@@ -210,7 +212,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
                   )}
                 </div>
               ) : (
-                <div className="py-1 flex items-center gap-2 text-xs font-semibold text-red-200/75 uppercase tracking-wider">
+                <div className="py-1 flex items-center gap-2 text-xs font-semibold text-foreground/80 uppercase tracking-wider">
                   <EyeOff size={14} className="shrink-0 opacity-70" />
                   <span>Passa o clicca per svelare</span>
                 </div>
@@ -242,7 +244,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
           </h2>
         </div>
         
-        <ul className="space-y-2 text-sm bg-black/25 border border-white/8 p-3 rounded-xl">
+        <ul className="space-y-1.5 text-sm bg-muted/40 border border-border p-3 rounded-xl">
           {gameData.players.map((p: { id: string; name: string; color: string; type: string; armiesToPlace: number; cardsCount: number }, index: number) => {
             const isCurrent = index === gameData.currentPlayerIndex && phase !== 'SETUP';
             const territoryCount = ownedCountByPlayer.get(p.id) ?? 0;

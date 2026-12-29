@@ -1,4 +1,4 @@
-import { Continent, Territory } from './Map';
+import { MapData, MapId } from './Map';
 
 import { getComplexTestMap } from './ComplexTestMap';
 import { getItalyMap } from './ItalyMapData';
@@ -6,14 +6,7 @@ import { getEuropeMap } from './EuropeMapData';
 import { getWorldMap } from './WorldMapData';
 import { getRomeMap } from './RomeMapData';
 
-export type MapId = 'world' | 'europe' | 'italy' | 'rome' | 'test_map';
-
-export interface MapData {
-  id: MapId;
-  name: string;
-  continents: Continent[];
-  territories: Territory[];
-}
+export type { MapData, MapId };
 
 const maps: Record<MapId, MapData> = {
   world: getWorldMap() as MapData,
