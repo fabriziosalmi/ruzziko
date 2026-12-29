@@ -70,6 +70,7 @@ export class Game {
   public winnerId: string | null = null;
   public paused: boolean = false;
   public pausedBy: string | null = null;
+  public voiceUrl: string | null = null;
 
   // Manual SETUP bookkeeping
   public setupSubPhase: SetupSubPhase = null;

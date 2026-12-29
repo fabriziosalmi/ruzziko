@@ -46,6 +46,7 @@ interface GameState {
   moveAfterConquest: (gameId: string, armies: number) => void;
   setupPlace: (gameId: string, territoryId: string) => void;
   togglePause: (gameId: string) => void;
+  setVoiceUrl: (gameId: string, voiceUrl: string | null) => void;
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
@@ -212,5 +213,10 @@ export const useGameStore = create<GameState>((set, get) => ({
   togglePause: (gameId) => {
     const { socket } = get();
     if (socket) socket.emit('toggle_pause', { gameId });
+  },
+
+  setVoiceUrl: (gameId, voiceUrl) => {
+    const { socket } = get();
+    if (socket) socket.emit('set_voice_url', { gameId, voiceUrl });
   }
 }));

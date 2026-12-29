@@ -83,4 +83,18 @@ describe('LiveGame serialization round-trip', () => {
     expect(legacyRestored.paused).toBe(false);
     expect(legacyRestored.pausedBy).toBeNull();
   });
+
+  test('voiceUrl round-trips and drops non-https values', () => {
+    const g = new Game('rt5');
+    g.addPlayer(new Player('p1', 'A', '#f00'));
+    g.addPlayer(new Player('p2', 'B', '#00f'));
+    g.start('italy', { randomSetup: true });
+    g.voiceUrl = 'https://meet.jit.si/ruzziko-alpha';
+
+    expect(roundTrip(g).voiceUrl).toBe('https://meet.jit.si/ruzziko-alpha');
+
+    const badSnap = JSON.parse(JSON.stringify(serializeGame(g)));
+    badSnap.voiceUrl = 'javascript:alert(1)';
+    expect(deserializeGame(badSnap).voiceUrl).toBeNull();
+  });
 });

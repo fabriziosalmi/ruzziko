@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Trophy, Map as MapIcon, Bot, Download, Play, Users } from 'lucide-react';
 import { API_URL } from '../lib/api';
-import { useGameStore } from '../store/useGameStore';
 
 interface MatchPlayer {
   id: string;
@@ -61,7 +61,7 @@ export const RecentMatches = ({ currentUsername }: { currentUsername?: string })
   const [matches, setMatches] = useState<RecentMatch[] | null>(null);
   const [activeGames, setActiveGames] = useState<ActiveGame[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const connectSocket = useGameStore(s => s.connectSocket);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
@@ -131,7 +131,7 @@ export const RecentMatches = ({ currentUsername }: { currentUsername?: string })
                 </div>
               </div>
               <button
-                onClick={() => connectSocket(g.roomId)}
+                onClick={() => navigate(`/room/${encodeURIComponent(g.roomId)}`)}
                 className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md font-bold text-[11px] uppercase tracking-wider transition-colors shrink-0 flex items-center gap-1.5"
               >
                 <Play size={12} /> Entra

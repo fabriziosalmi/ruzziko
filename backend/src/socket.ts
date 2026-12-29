@@ -76,6 +76,7 @@ export const sanitizeGameForPlayer = (game: Game, viewerUsername: string | null)
   winnerId: game.winnerId,
   paused: game.paused,
   pausedBy: game.pausedBy,
+  voiceUrl: game.voiceUrl,
   setupSubPhase: game.setupSubPhase,
   setupArmiesRemaining: game.setupArmiesRemaining,
 });
@@ -392,6 +393,43 @@ export const setupSockets = (io: Server) => {
       } catch (e: any) {
         socket.emit('error', e?.message || 'Schieramento non valido');
       }
+    });
+
+    socket.on('set_voice_url', ({ gameId: rawId, voiceUrl }: { gameId: string, voiceUrl: unknown }) => {
+      const gameId = normalizeGameId(rawId);
+      if (!gameId) return;
+      const game = games[gameId];
+      if (!game) return;
+      const isParticipant = game.players.some(p => p.id === auth.username);
+      if (!isParticipant && auth.role !== 'ADMIN') {
+        socket.emit('error', 'Solo i giocatori della stanza possono modificare il link vocale');
+        return;
+      }
+      if (voiceUrl === null || voiceUrl === undefined || (typeof voiceUrl === 'string' && voiceUrl.trim() === '')) {
+        game.voiceUrl = null;
+        game.addLog(`${auth.username} ha rimosso il link vocale.`);
+        broadcastGame(gameId, game);
+        return;
+      }
+      if (typeof voiceUrl !== 'string' || voiceUrl.trim().length > 300) {
+        socket.emit('error', 'Link vocale non valido (max 300 caratteri)');
+        return;
+      }
+      const trimmed = voiceUrl.trim();
+      let parsed: URL;
+      try {
+        parsed = new URL(trimmed);
+      } catch {
+        socket.emit('error', 'Inserisci un URL https:// valido');
+        return;
+      }
+      if (parsed.protocol !== 'https:') {
+        socket.emit('error', 'Il link vocale deve usare https://');
+        return;
+      }
+      game.voiceUrl = parsed.toString();
+      game.addLog(`${auth.username} ha impostato un link per la chat vocale.`);
+      broadcastGame(gameId, game);
     });
 
     socket.on('toggle_pause', ({ gameId: rawId }: { gameId: string }) => {

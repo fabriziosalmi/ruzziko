@@ -1,7 +1,8 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useMatch, useNavigate } from 'react-router-dom';
 import { useGameStore } from './store/useGameStore';
 import { useToastStore } from './store/useToastStore';
-import { API_URL } from './lib/api';
+import { API_URL, normalizeGameId } from './lib/api';
 import { Toaster } from './components/Toaster';
 import { Leaderboard } from './components/Leaderboard';
 import { RecentMatches } from './components/RecentMatches';
@@ -19,7 +20,7 @@ import { LobbyView } from './components/LobbyView';
 import { GameControls } from './components/GameControls';
 import { GameInfoSidebar } from './components/GameInfoSidebar';
 import { DiceArena } from './components/DiceArena';
-import { Shield, Settings, X, Plus, LogOut, Play, Pause, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
+import { Shield, Settings, X, Plus, LogOut, Play, Pause, Mic, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
 
 function App() {
   const { token, user, setToken, logout, connectSocket, disconnectSocket, connected, gameData, selectTerritory, selectedTerritoryId, togglePause } = useGameStore();
@@ -27,12 +28,50 @@ function App() {
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [gameId, setGameId] = useState('');
+  const navigate = useNavigate();
+  const roomMatch = useMatch('/room/:roomId');
+  const routeRoomId = roomMatch?.params.roomId ? normalizeGameId(roomMatch.params.roomId) : null;
+  const autoJoinedRef = useRef<string | null>(null);
+  const [gameId, setGameId] = useState(routeRoomId ?? '');
+  const activeGameId = routeRoomId ?? gameId;
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [randomSetup, setRandomSetup] = useState(true);
   const [pingMs, setPingMs] = useState<number | null>(null);
   
   const isAdmin = user?.role === 'ADMIN';
+
+  // Auto-rejoin / deep-link when landing on /room/:roomId (including after F5 or login)
+  useEffect(() => {
+    if (!routeRoomId) {
+      autoJoinedRef.current = null;
+      return;
+    }
+    if (token && user && !connected && autoJoinedRef.current !== routeRoomId) {
+      autoJoinedRef.current = routeRoomId;
+      connectSocket(routeRoomId);
+    }
+  }, [routeRoomId, token, user, connected, connectSocket]);
+
+  const joinRoomByCode = (rawCode: string) => {
+    const normalized = normalizeGameId(rawCode);
+    if (!normalized) {
+      useToastStore.getState().push('Codice stanza non valido', 'error');
+      return;
+    }
+    setGameId(normalized);
+    if (routeRoomId !== normalized) {
+      navigate(`/room/${encodeURIComponent(normalized)}`);
+    } else if (!connected) {
+      autoJoinedRef.current = normalized;
+      connectSocket(normalized);
+    }
+  };
+
+  const leaveRoom = () => {
+    autoJoinedRef.current = null;
+    disconnectSocket();
+    navigate('/');
+  };
 
   // Ping measurement via socket roundtrip
   useEffect(() => {
@@ -158,9 +197,20 @@ function App() {
             </div>
           )}
           <QuickHelp />
+          {connected && gameData?.voiceUrl && /^https:\/\//i.test(gameData.voiceUrl) && (
+            <a
+              href={gameData.voiceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 border border-emerald-500/40 text-emerald-400 rounded-lg hover:bg-emerald-500/10 transition-all"
+              title="Apri stanza vocale"
+            >
+              <Mic size={16} />
+            </a>
+          )}
           {connected && gameData && gameData.phase !== 'SETUP' && gameData.phase !== 'FINISHED' && (
             <button
-              onClick={() => togglePause(gameId)}
+              onClick={() => togglePause(activeGameId)}
               className={`p-2 border rounded-lg transition-all ${
                 gameData.paused
                   ? 'border-emerald-500/50 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
@@ -173,7 +223,7 @@ function App() {
           )}
           {connected && (
             <button
-              onClick={disconnectSocket}
+              onClick={leaveRoom}
               className="p-2 border border-orange-500/40 text-orange-400 rounded-lg hover:bg-orange-500/10 transition-all"
               title="Esci dalla stanza"
             >
@@ -202,7 +252,7 @@ function App() {
           <Pause size={14} className="text-amber-400" />
           <span>Partita in pausa{gameData.pausedBy ? ` (da ${gameData.pausedBy})` : ''}</span>
           <button
-            onClick={() => togglePause(gameId)}
+            onClick={() => togglePause(activeGameId)}
             className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black tracking-wider transition-colors flex items-center gap-1"
           >
             <Play size={10} /> Riprendi
@@ -225,7 +275,7 @@ function App() {
                   value={gameId} onChange={e => setGameId(e.target.value.toUpperCase())}
                 />
                 <button
-                  onClick={() => connectSocket(gameId)}
+                  onClick={() => joinRoomByCode(gameId)}
                   className="px-6 py-3 bg-gradient-to-br from-primary to-red-700 text-white rounded-xl font-black tracking-widest uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.02] transition-all border border-white/10"
                 >
                   Entra
@@ -253,12 +303,12 @@ function App() {
           
           <div className="flex-1 flex overflow-hidden">
             {/* Colonna Sinistra: Info di gioco e Giocatori */}
-            <GameInfoSidebar gameId={gameId} />
+            <GameInfoSidebar gameId={activeGameId} />
             
             {/* Colonna Centrale: Mappa SVG (o lobby se la partita non è iniziata) */}
             <div className="flex-1 flex flex-col items-center justify-center p-2 overflow-auto relative">
               {gameData && (gameData.phase === 'SETUP' && !gameData.setupSubPhase) ? (
-                <LobbyView gameId={gameId} />
+                <LobbyView gameId={activeGameId} />
               ) : gameData?.territories && gameData.territories.length > 0 ? (
                 <Suspense fallback={
                   <div className="flex flex-col items-center gap-3 text-muted-foreground">
@@ -306,7 +356,7 @@ function App() {
             </div>
             
             {/* Colonna Destra: Controlli e Azioni */}
-            <GameControls gameId={gameId} />
+            <GameControls gameId={activeGameId} />
           </div>
 
           <DiceArena />
@@ -324,7 +374,7 @@ function App() {
                   <Wifi size={12} className="text-emerald-500 animate-pulse" />
                 </div>
                 <span className="font-mono bg-muted px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider border border-border/50 truncate">
-                  {gameId || 'IDLE'}
+                  {activeGameId || 'IDLE'}
                 </span>
                 <div className="flex gap-0.5 ml-auto" title={`Giocatori: ${gameData?.players?.length || 0}/8`}>
                   {Array.from({ length: 8 }).map((_, i) => (
@@ -396,7 +446,7 @@ function App() {
                     <button 
                       onClick={() => {
                         const { socket } = useGameStore.getState();
-                        if (socket) socket.emit('add_bot', { gameId: gameId });
+                        if (socket) socket.emit('add_bot', { gameId: activeGameId });
                       }}
                       disabled={gameData.players.length >= 8}
                       className="w-full bg-secondary text-secondary-foreground px-4 py-2.5 rounded-md font-semibold hover:bg-secondary/80 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
@@ -417,28 +467,28 @@ function App() {
                     </label>
                     <div className="grid grid-cols-1 gap-2">
                       <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(gameId, 'italy', randomSetup); setIsAdminModalOpen(false); }}
+                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(activeGameId, 'italy', randomSetup); setIsAdminModalOpen(false); }}
                         disabled={gameData.players.length < 2}
                         className="w-full py-2.5 bg-green-600 text-white rounded-md text-sm font-bold hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         <Play size={16} /> Avvia Partita (Italia)
                       </button>
                       <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(gameId, 'europe', randomSetup); setIsAdminModalOpen(false); }}
+                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(activeGameId, 'europe', randomSetup); setIsAdminModalOpen(false); }}
                         disabled={gameData.players.length < 2}
                         className="w-full py-2.5 bg-blue-600 text-white rounded-md text-sm font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         <Play size={16} /> Avvia Partita (Europa)
                       </button>
                       <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(gameId, 'world', randomSetup); setIsAdminModalOpen(false); }}
+                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(activeGameId, 'world', randomSetup); setIsAdminModalOpen(false); }}
                         disabled={gameData.players.length < 2}
                         className="w-full py-2.5 bg-purple-600 text-white rounded-md text-sm font-bold hover:bg-purple-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         <Play size={16} /> Avvia Partita (Mondo)
                       </button>
                       <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(gameId, 'rome', randomSetup); setIsAdminModalOpen(false); }}
+                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(activeGameId, 'rome', randomSetup); setIsAdminModalOpen(false); }}
                         disabled={gameData.players.length < 2}
                         className="w-full py-2.5 bg-amber-600 text-white rounded-md text-sm font-bold hover:bg-amber-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                       >

@@ -94,6 +94,7 @@ export interface GameStateDTO {
   winnerId: string | null;
   paused?: boolean;
   pausedBy?: string | null;
+  voiceUrl?: string | null;
   setupSubPhase: SetupSubPhase;
   setupArmiesRemaining: Record<string, number>;
 }
