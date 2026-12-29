@@ -164,6 +164,34 @@
   background-blend-mode: normal, normal, normal, normal, soft-light;
 }
 
+/* Optional warm "Atlante Storico" daylight theme */
+:root[data-theme="atlas"] {
+  --background: hsl(38, 36%, 91%);
+  --foreground: hsl(26, 28%, 16%);
+  --card: hsl(38, 32%, 86%);
+  --card-foreground: hsl(26, 28%, 16%);
+  --popover: hsl(38, 32%, 86%);
+  --popover-foreground: hsl(26, 28%, 16%);
+  --primary: hsl(12, 54%, 44%);
+  --primary-foreground: hsl(38, 36%, 96%);
+  --secondary: hsl(36, 24%, 78%);
+  --secondary-foreground: hsl(26, 28%, 18%);
+  --muted: hsl(36, 24%, 80%);
+  --muted-foreground: hsl(26, 18%, 38%);
+  --border: hsl(30, 20%, 68%);
+  --input: hsl(30, 20%, 68%);
+}
+
+:root[data-theme="atlas"] .bg-tactical-animated {
+  background-color: #1e4252;
+  background-image:
+    radial-gradient(circle at 22% 18%, rgba(235, 222, 195, 0.14), transparent 48%),
+    radial-gradient(circle at 78% 82%, rgba(168, 116, 66, 0.12), transparent 52%),
+    linear-gradient(rgba(244, 235, 214, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(244, 235, 214, 0.08) 1px, transparent 1px);
+  background-size: auto, auto, 96px 96px, 96px 96px;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
