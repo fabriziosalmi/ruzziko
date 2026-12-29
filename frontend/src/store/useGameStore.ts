@@ -47,8 +47,12 @@ interface GameState {
   moveAfterConquest: (gameId: string, armies: number) => void;
   setupPlace: (gameId: string, territoryId: string) => void;
   togglePause: (gameId: string) => void;
+  grantTime: (gameId: string) => void;
   setVoiceUrl: (gameId: string, voiceUrl: string | null) => void;
 }
+
+// Keep references so network/visibility listeners are cleaned up on disconnect/logout.
+let detachResilienceListeners: (() => void) | null = null;
 
 export const useGameStore = create<GameState>((set, get) => ({
   socket: null,
@@ -75,6 +79,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   logout: () => {
+    detachResilienceListeners?.();
+    detachResilienceListeners = null;
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     const { socket } = get();
@@ -85,6 +91,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   clearCombatResult: () => set({ combatResult: null }),
 
   disconnectSocket: () => {
+    detachResilienceListeners?.();
+    detachResilienceListeners = null;
     const { socket } = get();
     if (socket) socket.disconnect();
     set({ socket: null, connected: false, gameData: null, selectedTerritoryId: null, targetTerritoryId: null, combatResult: null });
@@ -129,6 +137,22 @@ export const useGameStore = create<GameState>((set, get) => ({
     socket.on('error', (msg: string) => {
       useToastStore.getState().push(typeof msg === 'string' ? msg : 'Errore', 'error');
     });
+
+    detachResilienceListeners?.();
+    const wakeCheck = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (!socket.connected) {
+        socket.connect();
+      } else {
+        socket.volatile.emit('ping_check', {}, () => {});
+      }
+    };
+    window.addEventListener('online', wakeCheck);
+    document.addEventListener('visibilitychange', wakeCheck);
+    detachResilienceListeners = () => {
+      window.removeEventListener('online', wakeCheck);
+      document.removeEventListener('visibilitychange', wakeCheck);
+    };
 
     set({ socket });
   },
@@ -219,6 +243,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   togglePause: (gameId) => {
     const { socket } = get();
     if (socket) socket.emit('toggle_pause', { gameId });
+  },
+
+  grantTime: (gameId) => {
+    const { socket } = get();
+    if (socket) socket.emit('grant_time', { gameId });
   },
 
   setVoiceUrl: (gameId, voiceUrl) => {

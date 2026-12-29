@@ -20,6 +20,7 @@ const PHASE_VERB: Record<string, { verb: string; icon: any; tone: string }> = {
 export const TurnBanner = () => {
   const gameData = useGameStore(s => s.gameData);
   const username = useGameStore(s => s.user?.username);
+  const grantTime = useGameStore(s => s.grantTime);
   const [now, setNow] = useState(() => Date.now());
   const prevSpotlightRef = useRef<boolean>(false);
   const prevPhaseRef = useRef<string | null>(null);
@@ -47,6 +48,19 @@ export const TurnBanner = () => {
     prevSpotlightRef.current = spotlightIsMe;
     prevPhaseRef.current = phase;
   }, [gameData?.phase, spotlightIsMe]);
+
+  // Reactive tab title so players on another tab notice immediately when it's their turn.
+  useEffect(() => {
+    const baseTitle = 'Ruzziko — Tactical Conquest Engine';
+    if (gameData && gameData.phase !== 'SETUP' && gameData.phase !== 'FINISHED' && !gameData.paused && spotlightIsMe) {
+      document.title = '● Tocca a te! — Ruzziko';
+    } else {
+      document.title = baseTitle;
+    }
+    return () => {
+      document.title = baseTitle;
+    };
+  }, [gameData, spotlightIsMe]);
 
   if (!gameData) return null;
   if (gameData.phase === 'FINISHED') return null;
@@ -97,11 +111,23 @@ export const TurnBanner = () => {
         </div>
 
         {secondsLeft !== null && (
-          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/30 backdrop-blur ${secondsLeft <= 10 ? 'text-amber-200 animate-pulse' : ''}`}>
-            <Hourglass size={16} />
-            <span className="font-mono font-black tabular-nums text-lg">
-              {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
-            </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {!spotlightIsMe && secondsLeft <= 20 && !gameData.paused && gameData.id && (
+              <button
+                type="button"
+                onClick={() => grantTime(gameData.id)}
+                className="px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-wider shadow transition-colors"
+                title={`Concedi 60 secondi extra a ${spotlightPlayer.name}`}
+              >
+                +60s
+              </button>
+            )}
+            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/30 backdrop-blur ${secondsLeft <= 10 ? 'text-amber-200 animate-pulse' : ''}`}>
+              <Hourglass size={16} />
+              <span className="font-mono font-black tabular-nums text-lg">
+                {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
+              </span>
+            </div>
           </div>
         )}
       </div>
