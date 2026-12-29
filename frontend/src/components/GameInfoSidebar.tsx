@@ -67,7 +67,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
   }
 
   return (
-    <div className="w-80 bg-[#0c1626]/95 border-r border-white/8 p-5 flex flex-col gap-6 shadow-xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20">
+    <div className="w-80 bg-[#0c1626]/95 border-r border-white/8 p-5 flex flex-col gap-6 shadow-xl overflow-y-auto h-full shrink-0 transition-all duration-300 relative z-20 [contain:layout_paint]">
       
       <button 
         onClick={() => setCollapsed(true)}
