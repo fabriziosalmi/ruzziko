@@ -82,7 +82,7 @@ gamesRouter.get('/:id', async (req, res) => {
     });
     if (!game) return res.status(404).json({ error: 'Partita non trovata' });
 
-    let snapshot: any = null;
+    let snapshot: unknown = null;
     try { snapshot = game.stateJson ? JSON.parse(game.stateJson) : null; } catch { snapshot = null; }
 
     return res.json({
