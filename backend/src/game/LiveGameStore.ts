@@ -124,6 +124,7 @@ export const serializeGame = (game: Game) => ({
   paused: game.paused,
   pausedBy: game.pausedBy,
   voiceUrl: game.voiceUrl,
+  hostId: game.hostId,
   diceStats: game.diceStats,
   setupSubPhase: game.setupSubPhase,
   setupArmiesRemaining: game.setupArmiesRemaining,
@@ -150,6 +151,7 @@ export const deserializeGame = (state: any): Game => {
   game.paused = Boolean(state.paused);
   game.pausedBy = state.pausedBy ?? null;
   game.voiceUrl = typeof state.voiceUrl === 'string' && /^https:\/\//i.test(state.voiceUrl) ? state.voiceUrl : null;
+  game.hostId = typeof state.hostId === 'string' ? state.hostId : null;
   game.diceStats = (state.diceStats && typeof state.diceStats === 'object') ? state.diceStats : {};
   game.setupSubPhase = state.setupSubPhase ?? null;
   game.setupArmiesRemaining = state.setupArmiesRemaining ?? {};

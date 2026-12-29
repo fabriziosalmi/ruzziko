@@ -95,6 +95,7 @@ export interface GameStateDTO {
   paused?: boolean;
   pausedBy?: string | null;
   voiceUrl?: string | null;
+  hostId?: string | null;
   diceStats?: Record<string, { rolls: number; sum: number }>;
   setupSubPhase: SetupSubPhase;
   setupArmiesRemaining: Record<string, number>;

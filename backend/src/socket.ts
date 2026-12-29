@@ -77,6 +77,7 @@ export const sanitizeGameForPlayer = (game: Game, viewerUsername: string | null)
   paused: game.paused,
   pausedBy: game.pausedBy,
   voiceUrl: game.voiceUrl,
+  hostId: game.hostId,
   diceStats: game.diceStats,
   setupSubPhase: game.setupSubPhase,
   setupArmiesRemaining: game.setupArmiesRemaining,
@@ -291,6 +292,22 @@ export const setupSockets = (io: Server) => {
     if (!auth) { socket.disconnect(); return; }
     console.log(`User connected: ${socket.id} (${auth.username})`);
 
+    // Token Bucket rate limiter per socket: 25 events/sec sustained, burst 50
+    let tokens = 50;
+    let lastRefill = Date.now();
+    socket.use((_packet, next) => {
+      const now = Date.now();
+      const elapsedSec = (now - lastRefill) / 1000;
+      lastRefill = now;
+      tokens = Math.min(50, tokens + elapsedSec * 25);
+      if (tokens < 1) {
+        socket.emit('error', 'Troppe azioni troppo velocemente, rallenta');
+        return next(new Error('Rate limit exceeded'));
+      }
+      tokens -= 1;
+      return next();
+    });
+
     // Latency ping — client measures roundtrip time
     socket.on('ping_check', (_data: unknown, ack: (...args: unknown[]) => void) => {
       if (typeof ack === 'function') ack();
@@ -335,6 +352,9 @@ export const setupSockets = (io: Server) => {
         }
         const playerType: PlayerType = auth.role === 'BOT' ? 'AI' : 'HUMAN';
         const playerDifficulty: AIDifficulty = playerType === 'AI' ? (difficulty ?? 'EASY') : null;
+        if (playerType === 'HUMAN' && !game.hostId) {
+          game.hostId = auth.username;
+        }
         game.addPlayer(new Player(auth.username, auth.username, assignedColor, playerType, playerDifficulty));
         game.addLog(`${auth.username} è entrato nella stanza.`);
       }
@@ -343,11 +363,14 @@ export const setupSockets = (io: Server) => {
     });
 
     socket.on('add_bot', ({ gameId: rawId }: { gameId: string }) => {
-      if (auth.role !== 'ADMIN') { socket.emit('error', 'Solo gli admin possono aggiungere bot'); return; }
       const gameId = normalizeGameId(rawId);
       if (!gameId) return;
       const game = games[gameId];
       if (!game || game.phase !== 'SETUP' || game.players.length >= 8) return;
+      if (auth.role !== 'ADMIN' && game.hostId !== auth.username) {
+        socket.emit('error', 'Solo host o admin possono aggiungere bot');
+        return;
+      }
 
       const botCount = game.players.filter(p => p.type === 'AI').length;
       const botName = `Bot-${botCount + 1}`;
@@ -355,11 +378,14 @@ export const setupSockets = (io: Server) => {
     });
 
     socket.on('start_game', ({ gameId: rawId, mapId, settings }: { gameId: string, mapId?: string, settings?: any }) => {
-      if (auth.role !== 'ADMIN') { socket.emit('error', 'Solo gli admin possono avviare la partita'); return; }
       const gameId = normalizeGameId(rawId);
       if (!gameId) return;
       const game = games[gameId];
       if (!game) return;
+      if (auth.role !== 'ADMIN' && game.hostId !== auth.username) {
+        socket.emit('error', 'Solo host o admin possono avviare la partita');
+        return;
+      }
       // Defense in depth: also block at the socket layer (Game.start throws too,
       // but we want to give a friendlier toast and avoid the double-broadcast).
       if (game.phase !== 'SETUP' || game.mapId !== null) {

@@ -67,7 +67,15 @@ const start = async () => {
   app.use('/api/users', usersRouter);
   app.use('/api/games', gamesRouter);
 
-  app.get('/healthz', (_req, res) => res.json({ ok: true }));
+  app.get('/healthz', async (_req, res) => {
+    try {
+      await prisma.$queryRawUnsafe('SELECT 1');
+      return res.json({ ok: true, activeGames: Object.keys(games).length });
+    } catch (err) {
+      console.error('[healthz] database check failed', err);
+      return res.status(503).json({ ok: false, error: 'Database unavailable' });
+    }
+  });
 
   const server = http.createServer(app);
   const io = new Server(server, {

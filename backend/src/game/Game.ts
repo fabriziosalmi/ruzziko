@@ -71,6 +71,7 @@ export class Game {
   public paused: boolean = false;
   public pausedBy: string | null = null;
   public voiceUrl: string | null = null;
+  public hostId: string | null = null;
   public diceStats: Record<string, { rolls: number; sum: number }> = {};
 
   // Manual SETUP bookkeeping

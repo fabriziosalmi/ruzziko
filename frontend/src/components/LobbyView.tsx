@@ -15,7 +15,9 @@ export const LobbyView = ({ gameId }: { gameId: string }) => {
   const voiceUrl = useGameStore(s => s.gameData?.voiceUrl) ?? null;
   const setVoiceUrl = useGameStore(s => s.setVoiceUrl);
   const isAdmin = useGameStore(s => s.user?.role) === 'ADMIN';
+  const hostId = useGameStore(s => s.gameData?.hostId) ?? null;
   const currentUsername = useGameStore(s => s.user?.username);
+  const canManageRoom = isAdmin || (Boolean(currentUsername) && hostId === currentUsername);
   const canEditVoice = isAdmin || players.some(p => p.id === currentUsername);
 
   const copy = async () => {
@@ -99,6 +101,7 @@ export const LobbyView = ({ gameId }: { gameId: string }) => {
                 <li key={p.id} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/40 border border-border">
                   <span className="w-3 h-3 rounded-full border border-black/30 shrink-0" style={{ backgroundColor: p.color }} />
                   <span className="text-sm font-semibold truncate">{p.name}</span>
+                  {p.id === hostId && <span className="ml-auto text-[10px] uppercase font-mono text-amber-400">host</span>}
                   {p.type === 'AI' && <span className="ml-auto text-[10px] uppercase font-mono opacity-60">bot</span>}
                 </li>
               ))}
@@ -155,9 +158,9 @@ export const LobbyView = ({ gameId }: { gameId: string }) => {
 
         <div className="flex items-center gap-3 pt-4 text-xs text-muted-foreground border-t border-border/50">
           <Hourglass size={14} className="text-primary animate-pulse" />
-          {isAdmin
-            ? 'Apri "Admin" per aggiungere bot e avviare la partita.'
-            : 'In attesa che l\'admin avvii la partita…'}
+          {canManageRoom
+            ? 'Apri "Ingranaggio" in alto per aggiungere bot e avviare la partita.'
+            : 'In attesa che l\'host avvii la partita…'}
         </div>
       </div>
     </div>

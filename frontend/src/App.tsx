@@ -50,6 +50,7 @@ function App() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const navigate = useNavigate();
   const roomMatch = useMatch('/room/:roomId');
@@ -62,6 +63,8 @@ function App() {
   const [pingMs, setPingMs] = useState<number | null>(null);
   
   const isAdmin = user?.role === 'ADMIN';
+  const isHost = Boolean(user?.username && gameData?.hostId === user.username);
+  const canManageRoom = isAdmin || isHost;
 
   // Auto-rejoin / deep-link when landing on /room/:roomId (including after F5 or login)
   useEffect(() => {
@@ -132,7 +135,7 @@ function App() {
       const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const payload = authMode === 'login'
         ? { username, password }
-        : { username, email: email || undefined, password };
+        : { username, email: email || undefined, password, inviteCode: inviteCode || undefined };
       const res = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -190,15 +193,25 @@ function App() {
               />
             </div>
             {authMode === 'register' && (
-              <div>
-                <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Email <span className="opacity-50 lowercase font-normal">(opzionale)</span></label>
-                <input 
-                  type="email"
-                  className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
-                  value={email} onChange={e => setEmail(e.target.value)} 
-                  placeholder="email@example.com"
-                />
-              </div>
+              <>
+                <div>
+                  <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Email <span className="opacity-50 lowercase font-normal">(opzionale)</span></label>
+                  <input 
+                    type="email"
+                    className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
+                    value={email} onChange={e => setEmail(e.target.value)} 
+                    placeholder="email@example.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Codice invito <span className="opacity-50 lowercase font-normal">(se richiesto dal server)</span></label>
+                  <input 
+                    className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
+                    value={inviteCode} onChange={e => setInviteCode(e.target.value)} 
+                    placeholder="opzionale"
+                  />
+                </div>
+              </>
             )}
             <div>
               <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Password</label>
@@ -280,11 +293,11 @@ function App() {
               <X size={16} />
             </button>
           )}
-          {isAdmin && (
+          {canManageRoom && (
             <button
               onClick={() => setIsAdminModalOpen(true)}
               className="p-2 border border-primary/40 text-primary rounded-lg hover:bg-primary/10 transition-all"
-              title="Impostazioni Admin"
+              title="Gestione Stanza"
             >
               <Settings size={16} />
             </button>
@@ -474,8 +487,8 @@ function App() {
         </div>
       )}
 
-      {/* Admin Settings Modal */}
-      {isAdmin && isAdminModalOpen && (
+      {/* Room Host / Admin Settings Modal */}
+      {canManageRoom && isAdminModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
           <div className="bg-card w-full max-w-md rounded-xl shadow-2xl overflow-hidden border border-border">
             <div className="flex justify-between items-center px-6 py-4 border-b bg-muted/30">
