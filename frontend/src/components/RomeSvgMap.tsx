@@ -47,6 +47,22 @@ export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
                   className={`transition-opacity duration-150 ${isConnected ? 'opacity-100' : 'opacity-90 hover:opacity-100'}`}
                 />
                 <title>{shape.id} — {shape.name}{ownerId ? ` (${ownerId})` : ''}</title>
+              </g>
+            );
+          })}
+        </g>
+
+        <g id="army-badges">
+          {ROME_SHAPES.map(shape => {
+            const t = territoriesById.get(shape.id);
+            const ownerId = t?.ownerId ?? null;
+            return (
+              <g
+                key={`badge-${shape.id}`}
+                onClick={() => onTerritoryClick(shape.id)}
+                className="cursor-pointer"
+              >
+                <title>{shape.id} — {shape.name}{ownerId ? ` (${ownerId})` : ''}</title>
                 <circle
                   cx={shape.cx}
                   cy={shape.cy}
@@ -54,14 +70,14 @@ export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
                   fill="#ffffff"
                   stroke={getOwnerColor(ownerId)}
                   strokeWidth={labelR * 0.25}
-                  className="pointer-events-none drop-shadow-xl"
+                  className="drop-shadow-xl"
                 />
                 <text
                   x={shape.cx}
                   y={shape.cy + labelR * 0.35}
                   textAnchor="middle"
                   fill="#111827"
-                  className="font-black pointer-events-none drop-shadow-sm"
+                  className="font-black tabular-nums pointer-events-none drop-shadow-sm"
                   style={{ fontSize: labelR * 1.3 }}
                 >
                   {t?.armies ?? 0}
@@ -69,9 +85,10 @@ export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
               </g>
             );
           })}
-          
-          {/* Connection Lines Overlay */}
-          {selectedTerritoryId && (
+        </g>
+
+        {/* Connection Lines Overlay */}
+        {selectedTerritoryId && (
             <g className="pointer-events-none">
               {territoriesById.get(selectedTerritoryId)?.connections.map(connId => {
                 const sourceShape = ROME_SHAPES.find(s => s.id === selectedTerritoryId);
@@ -99,7 +116,6 @@ export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
               })}
             </g>
           )}
-        </g>
       </svg>
     </div>
   );
