@@ -22,7 +22,14 @@ import { GameInfoSidebar } from './components/GameInfoSidebar';
 import { DiceArena } from './components/DiceArena';
 import { MapViewport } from './components/MapViewport';
 import { audioManager } from './lib/audio';
-import { Shield, Settings, X, Plus, LogOut, Play, Pause, Mic, Volume2, VolumeX, Wifi, Activity, User, Signal } from 'lucide-react';
+import { Shield, Settings, X, Plus, LogOut, Play, Pause, Mic, Volume2, VolumeX, Sun, Moon, Wifi, Activity, User, Signal } from 'lucide-react';
+
+const TABLE_WORDS = ['ALFA', 'ROMA', 'NORD', 'MARE', 'VENTO', 'TORRE', 'ARCO', 'CARTA'];
+const generateRoomCode = () => {
+  const word = TABLE_WORDS[Math.floor(Math.random() * TABLE_WORDS.length)] ?? 'ALFA';
+  const num = 10 + Math.floor(Math.random() * 89);
+  return `${word}-${num}`;
+};
 
 const MAP_REGISTRY = [
   { id: 'italy', label: 'Italia', className: 'bg-green-600 hover:bg-green-700' },
@@ -49,6 +56,22 @@ function App() {
   const togglePause = useGameStore(s => s.togglePause);
   const startGame = useGameStore(s => s.startGame);
   const [audioEnabled, setAudioEnabled] = useState(() => audioManager.isEnabled());
+  const [theme, setTheme] = useState<'war-room' | 'atlas'>(() => {
+    try {
+      return localStorage.getItem('ruzziko_theme') === 'atlas' ? 'atlas' : 'war-room';
+    } catch {
+      return 'war-room';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('ruzziko_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -170,9 +193,9 @@ function App() {
         return;
       }
       const err = await res.json().catch(() => ({}));
-      toast(err.error || (authMode === 'login' ? 'Credenziali non valide' : 'Registrazione fallita'), 'error');
+      toast(err.error || (authMode === 'login' ? 'Password o utente non corretti' : 'Impossibile creare l’account'), 'error');
     } catch {
-      toast('Server irraggiungibile', 'error');
+      toast('Connessione interrotta — riprova tra un istante', 'error');
     }
   };
 
@@ -247,7 +270,7 @@ function App() {
           </div>
           
           <button type="submit" className="w-full py-4 bg-gradient-to-br from-primary to-red-700 text-white rounded-xl font-black tracking-widest uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.02] transition-all mt-6 border border-white/10">
-            {authMode === 'login' ? 'Accedi' : 'Recluta Account'}
+            {authMode === 'login' ? 'Entra al tavolo' : 'Crea account'}
           </button>
         </form>
       </div>
@@ -269,6 +292,14 @@ function App() {
               {pingMs}ms
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => setTheme(t => (t === 'atlas' ? 'war-room' : 'atlas'))}
+            className="p-2 border border-border/40 bg-white/5 text-foreground rounded-lg hover:bg-white/10 transition-all"
+            title={theme === 'atlas' ? 'Tema War Room (scuro)' : 'Tema Atlante Storico (chiaro)'}
+          >
+            {theme === 'atlas' ? <Moon size={16} /> : <Sun size={16} />}
+          </button>
           <button
             type="button"
             onClick={() => setAudioEnabled(audioManager.toggle())}
@@ -350,18 +381,30 @@ function App() {
           <div className="grid md:grid-cols-2 gap-6 max-w-4xl w-full mx-auto px-4 relative z-10">
             <div className="space-y-6 p-8 glass-panel rounded-2xl">
               <div className="text-center space-y-2">
-                <h2 className="text-2xl font-black uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-primary to-orange-500">Unisciti a una Partita</h2>
-                <p className="text-sm text-muted-foreground">Inserisci il codice della stanza tattica</p>
+                <h2 className="text-2xl font-black uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-primary to-orange-500">Siediti al tavolo</h2>
+                <p className="text-sm text-muted-foreground">Apri una nuova partita o entra con il codice di un amico</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => joinRoomByCode(generateRoomCode())}
+                className="w-full py-3 bg-gradient-to-br from-primary to-red-700 text-white rounded-xl font-black tracking-widest uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.01] transition-all border border-white/10 flex items-center justify-center gap-2"
+              >
+                <Plus size={18} /> Apri una nuova tavola
+              </button>
+              <div className="flex items-center gap-3 text-[10px] uppercase tracking-widest text-muted-foreground/60">
+                <span className="h-px flex-1 bg-white/10" />
+                <span>oppure entra</span>
+                <span className="h-px flex-1 bg-white/10" />
               </div>
               <div className="flex gap-3">
                 <input
-                  placeholder="es. ALPHA-1"
+                  placeholder="es. ALFA-42"
                   className="flex-1 px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 uppercase tracking-widest"
                   value={gameId} onChange={e => setGameId(e.target.value.toUpperCase())}
                 />
                 <button
                   onClick={() => joinRoomByCode(gameId)}
-                  className="px-6 py-3 bg-gradient-to-br from-primary to-red-700 text-white rounded-xl font-black tracking-widest uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.02] transition-all border border-white/10"
+                  className="px-6 py-3 bg-secondary text-secondary-foreground rounded-xl font-black tracking-widest uppercase hover:bg-secondary/80 transition-all border border-white/10"
                 >
                   Entra
                 </button>
@@ -436,8 +479,9 @@ function App() {
                 </Suspense>
                 </MapViewport>
               ) : (
-                <div className="flex-1 flex items-center justify-center border-2 border-dashed rounded-lg w-full max-w-3xl">
-                  <span className="text-muted-foreground font-semibold animate-pulse">In attesa dei dati della mappa...</span>
+                <div className="flex-1 flex flex-col items-center justify-center gap-3 w-full max-w-3xl text-muted-foreground">
+                  <div className="w-8 h-8 border-2 border-white/15 border-t-primary rounded-full animate-spin" />
+                  <span className="text-sm font-medium">Preparazione della mappa…</span>
                 </div>
               )}
             </div>
@@ -453,7 +497,7 @@ function App() {
             <div className="flex items-center gap-2 shrink-0">
               <Wifi size={11} className="text-emerald-500" />
               <span className="font-mono uppercase tracking-wider text-foreground/80 text-[10px]">
-                {activeGameId || 'IDLE'}
+                {activeGameId || '—'}
               </span>
             </div>
 
