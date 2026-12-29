@@ -42,6 +42,7 @@ function App() {
   const socket = useGameStore(s => s.socket);
   const gameData = useGameStore(s => s.gameData);
   const selectTerritory = useGameStore(s => s.selectTerritory);
+  const clearSelection = useGameStore(s => s.clearSelection);
   const selectedTerritoryId = useGameStore(s => s.selectedTerritoryId);
   const togglePause = useGameStore(s => s.togglePause);
   const startGame = useGameStore(s => s.startGame);
@@ -94,6 +95,20 @@ function App() {
     disconnectSocket();
     navigate('/');
   };
+
+  // Global Escape shortcut: close admin modal first, otherwise clear map selection
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isAdminModalOpen) {
+        setIsAdminModalOpen(false);
+      } else {
+        clearSelection();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAdminModalOpen, clearSelection]);
 
   // Ping measurement tied to socket connection and hidden-tab visibility
   useEffect(() => {

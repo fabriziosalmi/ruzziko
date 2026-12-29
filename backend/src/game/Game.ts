@@ -71,6 +71,7 @@ export class Game {
   public paused: boolean = false;
   public pausedBy: string | null = null;
   public voiceUrl: string | null = null;
+  public diceStats: Record<string, { rolls: number; sum: number }> = {};
 
   // Manual SETUP bookkeeping
   public setupSubPhase: SetupSubPhase = null;
@@ -84,6 +85,14 @@ export class Game {
   addLog(msg: string) {
     this.logs.push({ time: Date.now(), msg });
     if (this.logs.length > 50) this.logs.shift();
+  }
+
+  recordDiceRolls(playerId: string | null | undefined, dice: number[]) {
+    if (!playerId || dice.length === 0) return;
+    const entry = this.diceStats[playerId] ?? { rolls: 0, sum: 0 };
+    entry.rolls += dice.length;
+    entry.sum += dice.reduce((acc, v) => acc + v, 0);
+    this.diceStats[playerId] = entry;
   }
 
   addPlayer(player: Player) {

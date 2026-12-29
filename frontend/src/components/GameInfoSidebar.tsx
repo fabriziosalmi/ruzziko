@@ -161,6 +161,20 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
                     🂠{p.cardsCount}
                   </span>
                 )}
+                {(() => {
+                  const stat = gameData.diceStats?.[p.id];
+                  if (!stat || stat.rolls === 0) return null;
+                  const avg = stat.sum / stat.rolls;
+                  const lucky = avg >= 3.5;
+                  return (
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted/60 tabular-nums ${lucky ? 'text-emerald-400' : 'text-amber-400'}`}
+                      title={`Fortuna dadi: media ${avg.toFixed(2)} su ${stat.rolls} dadi (attesa 3.50)`}
+                    >
+                      🎲{avg.toFixed(1)}
+                    </span>
+                  );
+                })()}
                 {p.id === user?.username && <span className="ml-auto text-xs bg-secondary px-1.5 py-0.5 rounded text-secondary-foreground font-semibold">TU</span>}
               </li>
             );

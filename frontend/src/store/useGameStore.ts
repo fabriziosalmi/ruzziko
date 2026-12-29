@@ -40,6 +40,7 @@ interface GameState {
   nextPhase: (gameId: string) => void;
   draftArmies: (gameId: string, territoryId: string, armies: number) => void;
   declareAttack: (gameId: string, sourceId: string, targetId: string, diceCount: number) => void;
+  blitzAttack: (gameId: string, sourceId: string, targetId: string, minRemaining?: number) => void;
   defendAttack: (gameId: string, diceCount: number) => void;
   fortifyArmies: (gameId: string, sourceId: string, targetId: string, armies: number) => void;
   tradeCards: (gameId: string, cardIndices: number[]) => void;
@@ -182,6 +183,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   declareAttack: (gameId, sourceId, targetId, diceCount) => {
     const { socket } = get();
     if (socket) socket.emit('attack', { gameId, sourceId, targetId, diceCount });
+  },
+
+  blitzAttack: (gameId, sourceId, targetId, minRemaining = 1) => {
+    const { socket } = get();
+    if (socket) socket.emit('attack_blitz', { gameId, sourceId, targetId, minRemaining });
   },
 
   defendAttack: (gameId, diceCount) => {

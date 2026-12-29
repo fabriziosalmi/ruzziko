@@ -77,6 +77,7 @@ export const sanitizeGameForPlayer = (game: Game, viewerUsername: string | null)
   paused: game.paused,
   pausedBy: game.pausedBy,
   voiceUrl: game.voiceUrl,
+  diceStats: game.diceStats,
   setupSubPhase: game.setupSubPhase,
   setupArmiesRemaining: game.setupArmiesRemaining,
 });
@@ -161,6 +162,8 @@ export const setupSockets = (io: Server) => {
     const actualDice = Math.min(requestedDice, maxDice);
     if (actualDice < 1) return;
     const defenderDice = rollDice(actualDice);
+    game.recordDiceRolls(source.ownerId, attackerDice);
+    game.recordDiceRolls(target.ownerId, defenderDice);
 
     const combatResult = resolveCombat(attackerDice, defenderDice);
     game.addLog(`Difesa con ${actualDice} dadi. Persi: ${combatResult.attackerLosses} Att, ${combatResult.defenderLosses} Dif.`);
@@ -620,6 +623,103 @@ export const setupSockets = (io: Server) => {
 
       game.phase = 'DEFEND';
       game.addLog(`${auth.username} attacca ${target.name} da ${source.name} con ${actualDice} dadi!`);
+      broadcastGame(gameId, game);
+    });
+
+    socket.on('attack_blitz', ({ gameId: rawId, sourceId, targetId, minRemaining = 1 }: { gameId: string, sourceId: string, targetId: string, minRemaining?: number }) => {
+      const gameId = normalizeGameId(rawId);
+      if (!gameId) return;
+      const game = games[gameId];
+      if (!game || game.phase !== 'ATTACK') return;
+      if (game.paused) { socket.emit('error', 'La partita è in pausa'); return; }
+
+      const currentPlayer = game.players[game.currentPlayerIndex];
+      if (currentPlayer?.id !== auth.username) return;
+
+      const source = game.territories.find(t => t.id === sourceId);
+      const target = game.territories.find(t => t.id === targetId);
+      if (!source || !target) return;
+      if (source.ownerId !== auth.username) return;
+      if (target.ownerId === auth.username) return;
+      if (!source.connections.includes(target.id)) return;
+
+      const floor = Math.max(1, Number.isInteger(Number(minRemaining)) ? Number(minRemaining) : 1);
+      if (source.armies <= floor) return;
+
+      let totalAttackerLosses = 0;
+      let totalDefenderLosses = 0;
+      let rounds = 0;
+      let lastAttackerRolls: number[] = [];
+      let lastDefenderRolls: number[] = [];
+      let lastAttackerDiceCount = 1;
+      const defenderOwnerId = target.ownerId;
+
+      while (source.armies > floor && target.armies > 0 && rounds < 200) {
+        const aDiceCount = Math.min(3, source.armies - floor);
+        const dDiceCount = Math.min(3, target.armies);
+        if (aDiceCount < 1 || dDiceCount < 1) break;
+        const aDice = rollDice(aDiceCount);
+        const dDice = rollDice(dDiceCount);
+        game.recordDiceRolls(source.ownerId, aDice);
+        game.recordDiceRolls(defenderOwnerId, dDice);
+
+        const result = resolveCombat(aDice, dDice);
+        source.armies -= result.attackerLosses;
+        target.armies -= result.defenderLosses;
+        totalAttackerLosses += result.attackerLosses;
+        totalDefenderLosses += result.defenderLosses;
+        lastAttackerRolls = result.attackerRolls;
+        lastDefenderRolls = result.defenderRolls;
+        lastAttackerDiceCount = aDiceCount;
+        rounds += 1;
+      }
+
+      const conquered = target.armies <= 0;
+      io.to(gameId).emit('combat_result', {
+        attackerId: source.ownerId,
+        defenderId: defenderOwnerId,
+        attackerRolls: lastAttackerRolls,
+        defenderRolls: lastDefenderRolls,
+        attackerLosses: totalAttackerLosses,
+        defenderLosses: totalDefenderLosses,
+        conquered,
+      });
+
+      game.addLog(`Blitz (${rounds} round) ${source.name} → ${target.name}: persi ${totalAttackerLosses} Att, ${totalDefenderLosses} Dif.`);
+
+      if (conquered) {
+        target.ownerId = source.ownerId;
+        const maxMove = source.armies - 1;
+        const initialMove = Math.max(1, Math.min(lastAttackerDiceCount, maxMove));
+        target.armies = initialMove;
+        source.armies -= initialMove;
+        game.addLog(`${source.ownerId} HA CONQUISTATO ${target.name} (Blitz)!`);
+
+        const attacker = game.players.find(p => p.id === source.ownerId);
+        if (attacker) {
+          attacker.conqueredThisTurn = true;
+          if (attacker.objective && checkVictoryCondition(attacker.id, attacker.objective, game)) {
+            game.phase = 'FINISHED';
+            game.winnerId = attacker.id;
+            game.pendingAttack = null;
+            broadcastGame(gameId, game);
+            finalizeIfFinished(gameId);
+            return;
+          }
+        }
+
+        if (maxMove > initialMove) {
+          game.pendingMove = {
+            sourceTerritoryId: source.id,
+            targetTerritoryId: target.id,
+            minArmies: initialMove,
+            maxArmies: maxMove,
+          };
+          game.phase = 'POST_CONQUEST';
+        }
+      }
+
+      scheduleTurnTimeout(gameId);
       broadcastGame(gameId, game);
     });
 

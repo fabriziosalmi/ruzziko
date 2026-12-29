@@ -97,4 +97,15 @@ describe('LiveGame serialization round-trip', () => {
     badSnap.voiceUrl = 'javascript:alert(1)';
     expect(deserializeGame(badSnap).voiceUrl).toBeNull();
   });
+
+  test('diceStats records rolls and round-trips safely', () => {
+    const g = new Game('rt6');
+    g.addPlayer(new Player('p1', 'A', '#f00'));
+    g.addPlayer(new Player('p2', 'B', '#00f'));
+    g.start('italy', { randomSetup: true });
+    g.recordDiceRolls('p1', [6, 5, 4]);
+    g.recordDiceRolls('p1', [2]);
+    const restored = roundTrip(g);
+    expect(restored.diceStats['p1']).toEqual({ rolls: 4, sum: 17 });
+  });
 });
