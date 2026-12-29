@@ -20,6 +20,11 @@ const pendingCleanupTimeouts: Record<string, NodeJS.Timeout> = {};
 
 const FINISHED_GAME_TTL_MS = 5 * 60 * 1000; // drop finished games after 5 min
 const DEFAULT_DEFEND_TIMEOUT_MS = 30_000;
+const DISCONNECT_AUTOSKIP_MS = 15_000;
+const GRANT_TIME_EXTRA_MS = 60_000;
+const MAX_PLAYERS_PER_ROOM = 8;
+const WS_RATE_LIMIT_BURST = 50;
+const WS_RATE_LIMIT_PER_SEC = 25;
 
 interface AuthData {
   id: string;
@@ -304,14 +309,14 @@ export const setupSockets = (io: Server) => {
     if (!auth) { socket.disconnect(); return; }
     console.log(`User connected: ${socket.id} (${auth.username})`);
 
-    // Token Bucket rate limiter per socket: 25 events/sec sustained, burst 50
-    let tokens = 50;
+    // Token Bucket rate limiter per socket: sustained rate and burst cap
+    let tokens = WS_RATE_LIMIT_BURST;
     let lastRefill = Date.now();
     socket.use((_packet, next) => {
       const now = Date.now();
       const elapsedSec = (now - lastRefill) / 1000;
       lastRefill = now;
-      tokens = Math.min(50, tokens + elapsedSec * 25);
+      tokens = Math.min(WS_RATE_LIMIT_BURST, tokens + elapsedSec * WS_RATE_LIMIT_PER_SEC);
       if (tokens < 1) {
         socket.emit('error', 'Troppe azioni troppo velocemente, rallenta');
         return next(new Error('Rate limit exceeded'));
@@ -351,7 +356,7 @@ export const setupSockets = (io: Server) => {
           socket.emit('error', 'Partita già iniziata, impossibile unirsi');
           return;
         }
-        if (game.players.length >= 8) {
+        if (game.players.length >= MAX_PLAYERS_PER_ROOM) {
           socket.emit('error', 'Stanza piena');
           return;
         }
@@ -487,10 +492,9 @@ export const setupSockets = (io: Server) => {
       const active = game.players[game.currentPlayerIndex];
       if (!active || active.id === auth.username) return;
 
-      const EXTRA_MS = 60_000;
       const maxTurnStartedAt = Date.now();
-      game.turnStartedAt = Math.min(maxTurnStartedAt, (game.turnStartedAt || Date.now()) + EXTRA_MS);
-      const remainingMs = Math.max(EXTRA_MS, game.settings.turnTimerSeconds * 1000 - (Date.now() - game.turnStartedAt));
+      game.turnStartedAt = Math.min(maxTurnStartedAt, (game.turnStartedAt || Date.now()) + GRANT_TIME_EXTRA_MS);
+      const remainingMs = Math.max(GRANT_TIME_EXTRA_MS, game.settings.turnTimerSeconds * 1000 - (Date.now() - game.turnStartedAt));
 
       const existing = pendingTurnTimeouts[gameId];
       if (existing) clearTimeout(existing);
@@ -872,7 +876,7 @@ export const setupSockets = (io: Server) => {
           if (g.players[g.currentPlayerIndex]?.id !== auth.username) return;
           g.addLog(`${auth.username} si è disconnesso, turno saltato.`);
           autoSkip(gameId);
-        }, 15_000);
+        }, DISCONNECT_AUTOSKIP_MS);
       }
     });
   });
