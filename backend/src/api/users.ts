@@ -12,13 +12,29 @@ usersRouter.get('/leaderboard', async (req, res) => {
       take: limit,
       select: { id: true, username: true, elo: true, role: true }
     });
-    // Compute games played + won for each user (small N, fine for friends-only deployment)
-    const stats = await Promise.all(users.map(async (u) => {
-      const [played, won] = await Promise.all([
-        prisma.gameHistoryPlayer.count({ where: { userId: u.id } }),
-        prisma.gameHistoryPlayer.count({ where: { userId: u.id, isWinner: true } })
-      ]);
-      return { ...u, played, won };
+    const userIds = users.map(u => u.id);
+    const [playedCounts, wonCounts] = userIds.length === 0
+      ? [[], []]
+      : await Promise.all([
+          prisma.gameHistoryPlayer.groupBy({
+            by: ['userId'],
+            where: { userId: { in: userIds } },
+            _count: { _all: true },
+          }),
+          prisma.gameHistoryPlayer.groupBy({
+            by: ['userId'],
+            where: { userId: { in: userIds }, isWinner: true },
+            _count: { _all: true },
+          }),
+        ]);
+
+    const playedMap = new Map(playedCounts.map(r => [r.userId, r._count._all]));
+    const wonMap = new Map(wonCounts.map(r => [r.userId, r._count._all]));
+
+    const stats = users.map(u => ({
+      ...u,
+      played: playedMap.get(u.id) ?? 0,
+      won: wonMap.get(u.id) ?? 0,
     }));
     return res.json({ users: stats });
   } catch (err) {

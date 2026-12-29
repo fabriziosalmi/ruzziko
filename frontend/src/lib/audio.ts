@@ -1,9 +1,16 @@
+const STORAGE_KEY = 'ruzziko_audio_enabled';
+
 class AudioManager {
   private context: AudioContext | null = null;
   private enabled: boolean = true;
 
   constructor() {
-    // Only create AudioContext on first user interaction to comply with browser autoplay policies
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === '0') this.enabled = false;
+    } catch {
+      // ignore storage errors
+    }
   }
 
   private init() {
@@ -11,12 +18,55 @@ class AudioManager {
       this.context = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
     }
     if (this.context.state === 'suspended') {
-      this.context.resume();
+      this.context.resume().catch(() => null);
     }
+  }
+
+  public isEnabled(): boolean {
+    return this.enabled;
   }
 
   public setEnabled(enabled: boolean) {
     this.enabled = enabled;
+    try {
+      localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  public toggle(): boolean {
+    this.setEnabled(!this.enabled);
+    return this.enabled;
+  }
+
+  /**
+   * Subtle chime when it becomes the local player's turn (useful on background tabs).
+   */
+  public playTurnStart() {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.context) return;
+
+    const ctx = this.context;
+    const notes = [523.25, 659.25]; // C5 -> E5
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const startAt = ctx.currentTime + i * 0.09;
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, startAt);
+
+      gain.gain.setValueAtTime(0.001, startAt);
+      gain.gain.linearRampToValueAtTime(0.25, startAt + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.25);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + 0.26);
+    });
   }
 
   /**
@@ -36,7 +86,8 @@ class AudioManager {
         const gainNode = ctx.createGain();
         
         osc.type = 'square';
-        osc.frequency.setValueAtTime(800 + Math.random() * 400, ctx.currentTime);
+        const pitchJitter = 0.92 + Math.random() * 0.16; // ±8%
+        osc.frequency.setValueAtTime((800 + Math.random() * 400) * pitchJitter, ctx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.05);
         
         gainNode.gain.setValueAtTime(0.5, ctx.currentTime);

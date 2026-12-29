@@ -7,56 +7,11 @@
  */
 import { Game } from '../../src/game/Game';
 import { Player } from '../../src/game/Player';
+import { serializeGame, deserializeGame } from '../../src/game/LiveGameStore';
 
-// Re-export the internal serialize/deserialize for test by re-running the same
-// shape used in LiveGameStore. We import the public Game and exercise its
-// methods after a JSON round-trip via Object.assign + prototype reattach.
 const roundTrip = (g: Game): Game => {
-  // Mirror LiveGameStore.serializeGame exactly
-  const snap = JSON.parse(JSON.stringify({
-    id: g.id,
-    players: g.players,
-    currentPlayerIndex: g.currentPlayerIndex,
-    phase: g.phase,
-    continents: g.continents,
-    territories: g.territories,
-    mapId: g.mapId,
-    deck: g.deck,
-    discard: g.discard,
-    logs: g.logs,
-    settings: g.settings,
-    pendingAttack: g.pendingAttack,
-    pendingMove: g.pendingMove,
-    turnStartedAt: g.turnStartedAt,
-    winnerId: g.winnerId,
-    setupSubPhase: g.setupSubPhase,
-    setupArmiesRemaining: g.setupArmiesRemaining,
-  }));
-  // Use the actual restore path
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { restoreLiveGames } = require('../../src/game/LiveGameStore');
-  void restoreLiveGames; // import-side-effect free
-  // Inline a tiny version of deserializeGame matching LiveGameStore
-  const Player2 = require('../../src/game/Player').Player;
-  const { Continent, Territory } = require('../../src/game/Map');
-  const out = new Game(snap.id);
-  out.players = snap.players.map((p: any) => Object.assign(Object.create(Player2.prototype), p));
-  out.currentPlayerIndex = snap.currentPlayerIndex;
-  out.phase = snap.phase;
-  out.continents = snap.continents.map((c: any) => Object.assign(Object.create(Continent.prototype), c));
-  out.territories = snap.territories.map((t: any) => Object.assign(Object.create(Territory.prototype), t));
-  out.mapId = snap.mapId;
-  out.deck = snap.deck;
-  out.discard = snap.discard;
-  out.logs = snap.logs;
-  out.settings = snap.settings;
-  out.pendingAttack = snap.pendingAttack;
-  out.pendingMove = snap.pendingMove;
-  out.turnStartedAt = snap.turnStartedAt;
-  out.winnerId = snap.winnerId;
-  out.setupSubPhase = snap.setupSubPhase;
-  out.setupArmiesRemaining = snap.setupArmiesRemaining;
-  return out;
+  const snap = JSON.parse(JSON.stringify(serializeGame(g)));
+  return deserializeGame(snap);
 };
 
 describe('LiveGame serialization round-trip', () => {
@@ -107,5 +62,50 @@ describe('LiveGame serialization round-trip', () => {
     const restored = roundTrip(g);
     expect(restored.players[0]!.cards.length).toBe(2);
     expect(restored.players[0]!.cards[0]!.symbol).toBe('CANNON');
+  });
+
+  test('paused state round-trips and defaults to false for legacy snapshots', () => {
+    const g = new Game('rt4');
+    g.addPlayer(new Player('p1', 'A', '#f00'));
+    g.addPlayer(new Player('p2', 'B', '#00f'));
+    g.start('italy', { randomSetup: true });
+    g.paused = true;
+    g.pausedBy = 'A';
+
+    const restored = roundTrip(g);
+    expect(restored.paused).toBe(true);
+    expect(restored.pausedBy).toBe('A');
+
+    const legacySnap = JSON.parse(JSON.stringify(serializeGame(g)));
+    delete legacySnap.paused;
+    delete legacySnap.pausedBy;
+    const legacyRestored = deserializeGame(legacySnap);
+    expect(legacyRestored.paused).toBe(false);
+    expect(legacyRestored.pausedBy).toBeNull();
+  });
+
+  test('voiceUrl round-trips and drops non-https values', () => {
+    const g = new Game('rt5');
+    g.addPlayer(new Player('p1', 'A', '#f00'));
+    g.addPlayer(new Player('p2', 'B', '#00f'));
+    g.start('italy', { randomSetup: true });
+    g.voiceUrl = 'https://meet.jit.si/ruzziko-alpha';
+
+    expect(roundTrip(g).voiceUrl).toBe('https://meet.jit.si/ruzziko-alpha');
+
+    const badSnap = JSON.parse(JSON.stringify(serializeGame(g)));
+    badSnap.voiceUrl = 'javascript:alert(1)';
+    expect(deserializeGame(badSnap).voiceUrl).toBeNull();
+  });
+
+  test('diceStats records rolls and round-trips safely', () => {
+    const g = new Game('rt6');
+    g.addPlayer(new Player('p1', 'A', '#f00'));
+    g.addPlayer(new Player('p2', 'B', '#00f'));
+    g.start('italy', { randomSetup: true });
+    g.recordDiceRolls('p1', [6, 5, 4]);
+    g.recordDiceRolls('p1', [2]);
+    const restored = roundTrip(g);
+    expect(restored.diceStats['p1']).toEqual({ rolls: 4, sum: 17 });
   });
 });

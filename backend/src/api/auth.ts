@@ -18,7 +18,8 @@ if (!JWT_SECRET) {
 }
 const SECRET = JWT_SECRET || 'dev-only-insecure-secret';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@example.com';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL?.trim().toLowerCase() || null;
+const INVITE_CODE = process.env.INVITE_CODE?.trim() || null;
 
 const USERNAME_RE = /^[a-zA-Z0-9_-]{3,32}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -30,7 +31,13 @@ const sanitizeUser = (u: { id: string; username: string; email: string | null; r
 
 authRouter.post('/register', authLimiter, async (req, res) => {
   try {
-    const { username, email, password } = req.body || {};
+    const { username, email, password, inviteCode } = req.body || {};
+
+    if (INVITE_CODE) {
+      if (typeof inviteCode !== 'string' || inviteCode.trim() !== INVITE_CODE) {
+        return res.status(403).json({ error: 'Codice invito non valido' });
+      }
+    }
 
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) {
       return res.status(400).json({ error: 'Username deve essere 3-32 caratteri (a-z, A-Z, 0-9, _, -)' });
@@ -57,12 +64,13 @@ authRouter.post('/register', authLimiter, async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const role = email && email === ADMIN_EMAIL ? 'ADMIN' : 'USER';
+    const normalizedEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
+    const role = ADMIN_EMAIL && normalizedEmail === ADMIN_EMAIL ? 'ADMIN' : 'USER';
 
     const user = await prisma.user.create({
       data: {
         username,
-        email: email || null,
+        email: normalizedEmail,
         password: hashedPassword,
         role
       }

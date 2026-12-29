@@ -1,7 +1,8 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useMatch, useNavigate } from 'react-router-dom';
 import { useGameStore } from './store/useGameStore';
 import { useToastStore } from './store/useToastStore';
-import { API_URL } from './lib/api';
+import { API_URL, normalizeGameId } from './lib/api';
 import { Toaster } from './components/Toaster';
 import { Leaderboard } from './components/Leaderboard';
 import { RecentMatches } from './components/RecentMatches';
@@ -19,68 +20,135 @@ import { LobbyView } from './components/LobbyView';
 import { GameControls } from './components/GameControls';
 import { GameInfoSidebar } from './components/GameInfoSidebar';
 import { DiceArena } from './components/DiceArena';
-import { Shield, Settings, X, Plus, LogOut, Play, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
+import { MapViewport } from './components/MapViewport';
+import { audioManager } from './lib/audio';
+import { Shield, Settings, X, Plus, LogOut, Play, Pause, Mic, Volume2, VolumeX, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
+
+const MAP_REGISTRY = [
+  { id: 'italy', label: 'Italia', className: 'bg-green-600 hover:bg-green-700' },
+  { id: 'europe', label: 'Europa', className: 'bg-blue-600 hover:bg-blue-700' },
+  { id: 'world', label: 'Mondo', className: 'bg-purple-600 hover:bg-purple-700' },
+  { id: 'rome', label: 'Roma — 57 quartieri', className: 'bg-amber-600 hover:bg-amber-700' },
+] as const;
 
 function App() {
-  const { token, user, setToken, logout, connectSocket, disconnectSocket, connected, gameData, selectTerritory, selectedTerritoryId } = useGameStore();
+  const token = useGameStore(s => s.token);
+  const user = useGameStore(s => s.user);
+  const setToken = useGameStore(s => s.setToken);
+  const logout = useGameStore(s => s.logout);
+  const connectSocket = useGameStore(s => s.connectSocket);
+  const disconnectSocket = useGameStore(s => s.disconnectSocket);
+  const connected = useGameStore(s => s.connected);
+  const socket = useGameStore(s => s.socket);
+  const gameData = useGameStore(s => s.gameData);
+  const selectTerritory = useGameStore(s => s.selectTerritory);
+  const clearSelection = useGameStore(s => s.clearSelection);
+  const selectedTerritoryId = useGameStore(s => s.selectedTerritoryId);
+  const togglePause = useGameStore(s => s.togglePause);
+  const startGame = useGameStore(s => s.startGame);
+  const [audioEnabled, setAudioEnabled] = useState(() => audioManager.isEnabled());
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
-  const [gameId, setGameId] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const navigate = useNavigate();
+  const roomMatch = useMatch('/room/:roomId');
+  const routeRoomId = roomMatch?.params.roomId ? normalizeGameId(roomMatch.params.roomId) : null;
+  const autoJoinedRef = useRef<string | null>(null);
+  const [gameId, setGameId] = useState(routeRoomId ?? '');
+  const activeGameId = routeRoomId ?? gameId;
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [randomSetup, setRandomSetup] = useState(true);
   const [pingMs, setPingMs] = useState<number | null>(null);
   
   const isAdmin = user?.role === 'ADMIN';
+  const isHost = Boolean(user?.username && gameData?.hostId === user.username);
+  const canManageRoom = isAdmin || isHost;
 
-  // Ping measurement via socket roundtrip
+  // Auto-rejoin / deep-link when landing on /room/:roomId (including after F5 or login)
   useEffect(() => {
-    const interval = setInterval(() => {
-      const s = useGameStore.getState().socket;
-      if (s?.connected) {
-        const start = Date.now();
-        s.volatile.emit('ping_check', {}, () => {
-          setPingMs(Date.now() - start);
-        });
-      }
-    }, 5000);
-    return () => clearInterval(interval);
-  }, []);
+    if (!routeRoomId) {
+      autoJoinedRef.current = null;
+      return;
+    }
+    if (token && user && !connected && autoJoinedRef.current !== routeRoomId) {
+      autoJoinedRef.current = routeRoomId;
+      connectSocket(routeRoomId);
+    }
+  }, [routeRoomId, token, user, connected, connectSocket]);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const joinRoomByCode = (rawCode: string) => {
+    const normalized = normalizeGameId(rawCode);
+    if (!normalized) {
+      useToastStore.getState().push('Codice stanza non valido', 'error');
+      return;
+    }
+    setGameId(normalized);
+    if (routeRoomId !== normalized) {
+      navigate(`/room/${encodeURIComponent(normalized)}`);
+    } else if (!connected) {
+      autoJoinedRef.current = normalized;
+      connectSocket(normalized);
+    }
+  };
+
+  const leaveRoom = () => {
+    autoJoinedRef.current = null;
+    disconnectSocket();
+    navigate('/');
+  };
+
+  // Global Escape shortcut: close admin modal first, otherwise clear map selection
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isAdminModalOpen) {
+        setIsAdminModalOpen(false);
+      } else {
+        clearSelection();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAdminModalOpen, clearSelection]);
+
+  // Ping measurement tied to socket connection and hidden-tab visibility
+  useEffect(() => {
+    if (!connected || !socket) return;
+    const measure = () => {
+      if (document.visibilityState === 'hidden' || !socket.connected) return;
+      const start = Date.now();
+      socket.volatile.emit('ping_check', {}, () => {
+        setPingMs(Date.now() - start);
+      });
+    };
+    measure();
+    const interval = setInterval(measure, 5000);
+    return () => clearInterval(interval);
+  }, [connected, socket]);
+
+  const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     const toast = useToastStore.getState().push;
     try {
-      const res = await fetch(`${API_URL}/api/auth/login`, {
+      const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+      const payload = authMode === 'login'
+        ? { username, password }
+        : { username, email: email || undefined, password, inviteCode: inviteCode || undefined };
+      const res = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify(payload)
       });
       if (res.ok) {
         const data = await res.json();
         setToken(data.token, data.user);
-        toast(`Bentornato ${data.user.username}`, 'success');
-        return;
-      }
-      // Try register on 401/404
-      if (res.status === 401 || res.status === 404) {
-        const regRes = await fetch(`${API_URL}/api/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, email: email || undefined, password })
-        });
-        if (regRes.ok) {
-          const data = await regRes.json();
-          setToken(data.token, data.user);
-          toast('Account creato', 'success');
-          return;
-        }
-        const err = await regRes.json().catch(() => ({}));
-        toast(err.error || 'Registrazione fallita', 'error');
+        toast(authMode === 'login' ? `Bentornato ${data.user.username}` : 'Account creato', 'success');
         return;
       }
       const err = await res.json().catch(() => ({}));
-      toast(err.error || 'Login fallito', 'error');
+      toast(err.error || (authMode === 'login' ? 'Credenziali non valide' : 'Registrazione fallita'), 'error');
     } catch {
       toast('Server irraggiungibile', 'error');
     }
@@ -92,13 +160,30 @@ function App() {
         {/* Decorative Background — tactical pattern only */}
         <div className="absolute inset-0 z-0 bg-[#060d1f] bg-tactical-animated" />
 
-        <form onSubmit={handleLogin} className="p-10 bg-card/95 backdrop-blur-md border border-border/50 rounded-2xl shadow-2xl space-y-6 max-w-sm w-full relative z-10">
+        <form onSubmit={handleAuth} className="p-10 bg-card/95 backdrop-blur-md border border-border/50 rounded-2xl shadow-2xl space-y-6 max-w-sm w-full relative z-10">
           <div className="text-center space-y-2">
             <h1 className="text-4xl font-black tracking-tighter text-primary">RUZZIKO</h1>
             <p className="text-sm text-muted-foreground font-medium">Il dominio del mondo ti aspetta.</p>
           </div>
+
+          <div className="grid grid-cols-2 gap-1 p-1 bg-black/40 border border-white/10 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setAuthMode('login')}
+              className={`py-2 text-xs font-black uppercase tracking-widest rounded-lg transition-all ${authMode === 'login' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-white'}`}
+            >
+              Accedi
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthMode('register')}
+              className={`py-2 text-xs font-black uppercase tracking-widest rounded-lg transition-all ${authMode === 'register' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-white'}`}
+            >
+              Registrati
+            </button>
+          </div>
           
-          <div className="space-y-4 pt-4">
+          <div className="space-y-4 pt-2">
             <div>
               <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Nome Utente</label>
               <input 
@@ -107,15 +192,27 @@ function App() {
                 placeholder="Generale"
               />
             </div>
-            <div>
-              <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Email <span className="opacity-50 lowercase font-normal">(solo per admin)</span></label>
-              <input 
-                type="email"
-                className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
-                value={email} onChange={e => setEmail(e.target.value)} 
-                placeholder="email@example.com"
-              />
-            </div>
+            {authMode === 'register' && (
+              <>
+                <div>
+                  <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Email <span className="opacity-50 lowercase font-normal">(opzionale)</span></label>
+                  <input 
+                    type="email"
+                    className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
+                    value={email} onChange={e => setEmail(e.target.value)} 
+                    placeholder="email@example.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Codice invito <span className="opacity-50 lowercase font-normal">(se richiesto dal server)</span></label>
+                  <input 
+                    className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
+                    value={inviteCode} onChange={e => setInviteCode(e.target.value)} 
+                    placeholder="opzionale"
+                  />
+                </div>
+              </>
+            )}
             <div>
               <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Password</label>
               <input 
@@ -128,7 +225,7 @@ function App() {
           </div>
           
           <button type="submit" className="w-full py-4 bg-gradient-to-br from-primary to-red-700 text-white rounded-xl font-black tracking-widest uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.02] transition-all mt-6 border border-white/10">
-            Accedi / Recluta
+            {authMode === 'login' ? 'Accedi' : 'Recluta Account'}
           </button>
         </form>
       </div>
@@ -150,21 +247,57 @@ function App() {
               {pingMs}ms
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => setAudioEnabled(audioManager.toggle())}
+            className={`p-2 border rounded-lg transition-all ${
+              audioEnabled
+                ? 'border-border/40 bg-white/5 text-foreground hover:bg-white/10'
+                : 'border-border/40 bg-white/5 text-muted-foreground hover:text-foreground'
+            }`}
+            title={audioEnabled ? 'Disattiva audio' : 'Attiva audio'}
+          >
+            {audioEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          </button>
           <QuickHelp />
+          {connected && gameData?.voiceUrl && /^https:\/\//i.test(gameData.voiceUrl) && (
+            <a
+              href={gameData.voiceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 border border-emerald-500/40 text-emerald-400 rounded-lg hover:bg-emerald-500/10 transition-all"
+              title="Apri stanza vocale"
+            >
+              <Mic size={16} />
+            </a>
+          )}
+          {connected && gameData && gameData.phase !== 'SETUP' && gameData.phase !== 'FINISHED' && (
+            <button
+              onClick={() => togglePause(activeGameId)}
+              className={`p-2 border rounded-lg transition-all ${
+                gameData.paused
+                  ? 'border-emerald-500/50 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
+                  : 'border-amber-500/40 text-amber-400 hover:bg-amber-500/10'
+              }`}
+              title={gameData.paused ? 'Riprendi partita' : 'Metti in pausa la partita'}
+            >
+              {gameData.paused ? <Play size={16} /> : <Pause size={16} />}
+            </button>
+          )}
           {connected && (
             <button
-              onClick={disconnectSocket}
+              onClick={leaveRoom}
               className="p-2 border border-orange-500/40 text-orange-400 rounded-lg hover:bg-orange-500/10 transition-all"
               title="Esci dalla stanza"
             >
               <X size={16} />
             </button>
           )}
-          {isAdmin && (
+          {canManageRoom && (
             <button
               onClick={() => setIsAdminModalOpen(true)}
               className="p-2 border border-primary/40 text-primary rounded-lg hover:bg-primary/10 transition-all"
-              title="Impostazioni Admin"
+              title="Gestione Stanza"
             >
               <Settings size={16} />
             </button>
@@ -176,6 +309,19 @@ function App() {
       </div>
 
       {connected && <TurnBanner />}
+
+      {connected && gameData?.paused && (
+        <div className="bg-amber-500/15 border-b border-amber-500/40 text-amber-200 px-4 py-2 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-3 shrink-0 z-20">
+          <Pause size={14} className="text-amber-400" />
+          <span>Partita in pausa{gameData.pausedBy ? ` (da ${gameData.pausedBy})` : ''}</span>
+          <button
+            onClick={() => togglePause(activeGameId)}
+            className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black tracking-wider transition-colors flex items-center gap-1"
+          >
+            <Play size={10} /> Riprendi
+          </button>
+        </div>
+      )}
 
       {!connected ? (
         <div className="flex-1 relative bg-[#060d1f] bg-tactical-animated flex items-center justify-center overflow-y-auto py-10">
@@ -192,7 +338,7 @@ function App() {
                   value={gameId} onChange={e => setGameId(e.target.value.toUpperCase())}
                 />
                 <button
-                  onClick={() => connectSocket(gameId)}
+                  onClick={() => joinRoomByCode(gameId)}
                   className="px-6 py-3 bg-gradient-to-br from-primary to-red-700 text-white rounded-xl font-black tracking-widest uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.02] transition-all border border-white/10"
                 >
                   Entra
@@ -220,13 +366,14 @@ function App() {
           
           <div className="flex-1 flex overflow-hidden">
             {/* Colonna Sinistra: Info di gioco e Giocatori */}
-            <GameInfoSidebar gameId={gameId} />
+            <GameInfoSidebar gameId={activeGameId} />
             
             {/* Colonna Centrale: Mappa SVG (o lobby se la partita non è iniziata) */}
             <div className="flex-1 flex flex-col items-center justify-center p-2 overflow-auto relative">
               {gameData && (gameData.phase === 'SETUP' && !gameData.setupSubPhase) ? (
-                <LobbyView gameId={gameId} />
+                <LobbyView gameId={activeGameId} />
               ) : gameData?.territories && gameData.territories.length > 0 ? (
+                <MapViewport>
                 <Suspense fallback={
                   <div className="flex flex-col items-center gap-3 text-muted-foreground">
                     <div className="w-10 h-10 border-4 border-muted border-t-primary rounded-full animate-spin" />
@@ -265,6 +412,7 @@ function App() {
                   />
                 )}
                 </Suspense>
+                </MapViewport>
               ) : (
                 <div className="flex-1 flex items-center justify-center border-2 border-dashed rounded-lg w-full max-w-3xl">
                   <span className="text-muted-foreground font-semibold animate-pulse">In attesa dei dati della mappa...</span>
@@ -273,7 +421,7 @@ function App() {
             </div>
             
             {/* Colonna Destra: Controlli e Azioni */}
-            <GameControls gameId={gameId} />
+            <GameControls gameId={activeGameId} />
           </div>
 
           <DiceArena />
@@ -291,7 +439,7 @@ function App() {
                   <Wifi size={12} className="text-emerald-500 animate-pulse" />
                 </div>
                 <span className="font-mono bg-muted px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider border border-border/50 truncate">
-                  {gameId || 'IDLE'}
+                  {activeGameId || 'IDLE'}
                 </span>
                 <div className="flex gap-0.5 ml-auto" title={`Giocatori: ${gameData?.players?.length || 0}/8`}>
                   {Array.from({ length: 8 }).map((_, i) => (
@@ -339,8 +487,8 @@ function App() {
         </div>
       )}
 
-      {/* Admin Settings Modal */}
-      {isAdmin && isAdminModalOpen && (
+      {/* Room Host / Admin Settings Modal */}
+      {canManageRoom && isAdminModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
           <div className="bg-card w-full max-w-md rounded-xl shadow-2xl overflow-hidden border border-border">
             <div className="flex justify-between items-center px-6 py-4 border-b bg-muted/30">
@@ -361,10 +509,7 @@ function App() {
                   <div className="space-y-3">
                     <h3 className="text-sm font-bold uppercase text-muted-foreground">Bot e Giocatori</h3>
                     <button 
-                      onClick={() => {
-                        const { socket } = useGameStore.getState();
-                        if (socket) socket.emit('add_bot', { gameId: gameId });
-                      }}
+                      onClick={() => socket?.emit('add_bot', { gameId: activeGameId })}
                       disabled={gameData.players.length >= 8}
                       className="w-full bg-secondary text-secondary-foreground px-4 py-2.5 rounded-md font-semibold hover:bg-secondary/80 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                     >
@@ -383,34 +528,16 @@ function App() {
                       Schieramento casuale (deselezionato = setup manuale "a giro")
                     </label>
                     <div className="grid grid-cols-1 gap-2">
-                      <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(gameId, 'italy', randomSetup); setIsAdminModalOpen(false); }}
-                        disabled={gameData.players.length < 2}
-                        className="w-full py-2.5 bg-green-600 text-white rounded-md text-sm font-bold hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                      >
-                        <Play size={16} /> Avvia Partita (Italia)
-                      </button>
-                      <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(gameId, 'europe', randomSetup); setIsAdminModalOpen(false); }}
-                        disabled={gameData.players.length < 2}
-                        className="w-full py-2.5 bg-blue-600 text-white rounded-md text-sm font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                      >
-                        <Play size={16} /> Avvia Partita (Europa)
-                      </button>
-                      <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(gameId, 'world', randomSetup); setIsAdminModalOpen(false); }}
-                        disabled={gameData.players.length < 2}
-                        className="w-full py-2.5 bg-purple-600 text-white rounded-md text-sm font-bold hover:bg-purple-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                      >
-                        <Play size={16} /> Avvia Partita (Mondo)
-                      </button>
-                      <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(gameId, 'rome', randomSetup); setIsAdminModalOpen(false); }}
-                        disabled={gameData.players.length < 2}
-                        className="w-full py-2.5 bg-amber-600 text-white rounded-md text-sm font-bold hover:bg-amber-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                      >
-                        <Play size={16} /> Avvia Partita (Roma — 57 quartieri)
-                      </button>
+                      {MAP_REGISTRY.map(m => (
+                        <button
+                          key={m.id}
+                          onClick={() => { startGame(activeGameId, m.id, randomSetup); setIsAdminModalOpen(false); }}
+                          disabled={gameData.players.length < 2}
+                          className={`w-full py-2.5 text-white rounded-md text-sm font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 ${m.className}`}
+                        >
+                          <Play size={16} /> Avvia Partita ({m.label})
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </>

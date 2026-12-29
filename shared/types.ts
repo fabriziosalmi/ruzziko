@@ -66,6 +66,7 @@ export interface PendingAttackDTO {
   sourceTerritoryId: string;
   targetTerritoryId: string;
   attackerDice: number[];
+  attackerDiceCount: number;
   movingArmies: number;
 }
 
@@ -91,6 +92,11 @@ export interface GameStateDTO {
   pendingMove: PendingMoveDTO | null;
   turnStartedAt: number;
   winnerId: string | null;
+  paused?: boolean;
+  pausedBy?: string | null;
+  voiceUrl?: string | null;
+  hostId?: string | null;
+  diceStats?: Record<string, { rolls: number; sum: number }>;
   setupSubPhase: SetupSubPhase;
   setupArmiesRemaining: Record<string, number>;
 }

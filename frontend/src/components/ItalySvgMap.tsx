@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import type { TerritoryDTO as Territory } from '../../../shared/types';
 import { useGameStore } from '../store/useGameStore';
 
@@ -67,15 +66,13 @@ export const ItalySvgMap = ({ territories, onTerritoryClick, selectedTerritoryId
     if (isSource) strokeColor = '#fbbf24';
     if (isTarget) strokeColor = '#ef4444';
     
-    const filter = isSource ? 'brightness(1.3) saturate(1.2)' : isTarget ? 'brightness(0.8) saturate(1.5)' : 'none';
-    
     return {
       fill: getOwnerColor(ownerId),
       stroke: strokeColor,
-      strokeWidth: (isSource || isTarget) ? 3.5 : 0.5,
+      strokeWidth: (isSource || isTarget) ? 3.5 : 0.6,
+      fillOpacity: isTarget ? 0.85 : 1,
       cursor: 'pointer',
-      filter,
-      transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
+      transition: 'stroke 0.15s ease, fill-opacity 0.15s ease'
     };
   };
 
@@ -98,7 +95,7 @@ export const ItalySvgMap = ({ territories, onTerritoryClick, selectedTerritoryId
 
   return (
     <div className="w-full max-w-5xl mx-auto rounded-3xl bg-black/20 backdrop-blur-sm border border-white/10 p-6 relative shadow-[0_0_50px_rgba(0,0,0,0.5)]">
-      <svg viewBox="240 -10 480 560" className="w-full max-h-[80vh] h-auto" style={{ filter: 'drop-shadow(0px 20px 20px rgba(0,0,0,0.6))' }}>
+      <svg viewBox="240 -10 480 560" className="w-full max-h-[80vh] h-auto">
         {/* Rotte navali (dietro ai territori) */}
         <g id="sea-routes">
           {renderSeaRoutes()}

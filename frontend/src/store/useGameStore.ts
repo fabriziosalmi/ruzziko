@@ -40,11 +40,14 @@ interface GameState {
   nextPhase: (gameId: string) => void;
   draftArmies: (gameId: string, territoryId: string, armies: number) => void;
   declareAttack: (gameId: string, sourceId: string, targetId: string, diceCount: number) => void;
+  blitzAttack: (gameId: string, sourceId: string, targetId: string, minRemaining?: number) => void;
   defendAttack: (gameId: string, diceCount: number) => void;
   fortifyArmies: (gameId: string, sourceId: string, targetId: string, armies: number) => void;
   tradeCards: (gameId: string, cardIndices: number[]) => void;
   moveAfterConquest: (gameId: string, armies: number) => void;
   setupPlace: (gameId: string, territoryId: string) => void;
+  togglePause: (gameId: string) => void;
+  setVoiceUrl: (gameId: string, voiceUrl: string | null) => void;
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
@@ -182,6 +185,11 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (socket) socket.emit('attack', { gameId, sourceId, targetId, diceCount });
   },
 
+  blitzAttack: (gameId, sourceId, targetId, minRemaining = 1) => {
+    const { socket } = get();
+    if (socket) socket.emit('attack_blitz', { gameId, sourceId, targetId, minRemaining });
+  },
+
   defendAttack: (gameId, diceCount) => {
     const { socket } = get();
     if (socket) socket.emit('defend', { gameId, diceCount });
@@ -206,5 +214,15 @@ export const useGameStore = create<GameState>((set, get) => ({
   setupPlace: (gameId, territoryId) => {
     const { socket } = get();
     if (socket) socket.emit('setup_place', { gameId, territoryId });
+  },
+
+  togglePause: (gameId) => {
+    const { socket } = get();
+    if (socket) socket.emit('toggle_pause', { gameId });
+  },
+
+  setVoiceUrl: (gameId, voiceUrl) => {
+    const { socket } = get();
+    if (socket) socket.emit('set_voice_url', { gameId, voiceUrl });
   }
 }));

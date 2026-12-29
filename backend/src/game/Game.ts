@@ -39,6 +39,15 @@ const INITIAL_ARMIES_BY_PLAYER_COUNT: Record<number, number> = {
   2: 40, 3: 35, 4: 30, 5: 25, 6: 20, 7: 18, 8: 16
 };
 
+const shuffle = <T>(items: T[]): T[] => {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j]!, copy[i]!];
+  }
+  return copy;
+};
+
 export class Game {
   public id: string;
   public players: Player[] = [];
@@ -59,6 +68,11 @@ export class Game {
   public pendingMove: PendingMove | null = null;
   public turnStartedAt: number = 0;
   public winnerId: string | null = null;
+  public paused: boolean = false;
+  public pausedBy: string | null = null;
+  public voiceUrl: string | null = null;
+  public hostId: string | null = null;
+  public diceStats: Record<string, { rolls: number; sum: number }> = {};
 
   // Manual SETUP bookkeeping
   public setupSubPhase: SetupSubPhase = null;
@@ -72,6 +86,14 @@ export class Game {
   addLog(msg: string) {
     this.logs.push({ time: Date.now(), msg });
     if (this.logs.length > 50) this.logs.shift();
+  }
+
+  recordDiceRolls(playerId: string | null | undefined, dice: number[]) {
+    if (!playerId || dice.length === 0) return;
+    const entry = this.diceStats[playerId] ?? { rolls: 0, sum: 0 };
+    entry.rolls += dice.length;
+    entry.sum += dice.reduce((acc, v) => acc + v, 0);
+    this.diceStats[playerId] = entry;
   }
 
   addPlayer(player: Player) {
@@ -115,7 +137,7 @@ export class Game {
     const initialPerPlayer = INITIAL_ARMIES_BY_PLAYER_COUNT[this.players.length] ?? 20;
 
     if (this.settings.randomSetup) {
-      const shuffledTerritories = [...this.territories].sort(() => Math.random() - 0.5);
+      const shuffledTerritories = shuffle(this.territories);
       shuffledTerritories.forEach((t, i) => {
         const player = this.players[i % this.players.length];
         if (player) {
@@ -207,6 +229,10 @@ export class Game {
   }
 
   nextTurn() {
+    // Capture the player who just finished their turn BEFORE skipping any
+    // eliminated players, so conquering a territory still awards a card.
+    const previousPlayer = this.players[this.currentPlayerIndex];
+
     let loopCount = 0;
     do {
       this.currentPlayerIndex = (this.currentPlayerIndex + 1) % this.players.length;
@@ -214,6 +240,8 @@ export class Game {
 
       if (loopCount > this.players.length) {
         this.phase = 'FINISHED';
+        this.pendingAttack = null;
+        this.pendingMove = null;
         return;
       }
 
@@ -224,11 +252,6 @@ export class Game {
       }
     } while (true);
 
-    // Card draw: previous player gets a card if they conquered at least one territory.
-    // Note: prepareTurn runs for the *next* player; the conqueredThisTurn flag belongs
-    // to whoever just finished their turn, so award before resetting.
-    const previousPlayerIndex = (this.currentPlayerIndex - 1 + this.players.length) % this.players.length;
-    const previousPlayer = this.players[previousPlayerIndex];
     if (previousPlayer && previousPlayer.conqueredThisTurn) {
       const drawn = this.drawCard();
       if (drawn) {
@@ -238,6 +261,8 @@ export class Game {
       previousPlayer.conqueredThisTurn = false;
     }
 
+    this.pendingAttack = null;
+    this.pendingMove = null;
     this.phase = 'DRAFT';
     this.turnStartedAt = Date.now();
     this.prepareTurn();

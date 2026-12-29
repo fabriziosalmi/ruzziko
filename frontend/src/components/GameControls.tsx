@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
-import { Target, MapPin, X, Plus, Swords, ArrowRight, MousePointerClick, ShieldAlert, SkipForward, Play, ChevronRight, ChevronLeft } from 'lucide-react';
-import { RollingDice } from './RollingDice';
+import { Target, MapPin, X, Plus, Swords, ArrowRight, MousePointerClick, ShieldAlert, SkipForward, Play, ChevronRight, ChevronLeft, Zap } from 'lucide-react';
+import { calculateCombatOdds } from '../lib/combatOdds';
 
 export const GameControls = ({ gameId }: { gameId: string }) => {
   const {
@@ -14,6 +13,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
     nextPhase,
     draftArmies,
     declareAttack,
+    blitzAttack,
     defendAttack,
     fortifyArmies,
     setupPlace,
@@ -202,13 +202,39 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
 
           {/* FASE ATTACCO */}
           {phase === 'ATTACK' && isMyTurn && (() => {
-            const sourceArmies = gameData.territories.find((t: { id: string; ownerId: string | null; armies: number }) => t.id === selectedTerritoryId)?.armies ?? 0;
+            const sourceT = gameData.territories.find((t: { id: string; ownerId: string | null; armies: number; connections: string[] }) => t.id === selectedTerritoryId);
+            const targetT = gameData.territories.find((t: { id: string; ownerId: string | null; armies: number }) => t.id === targetTerritoryId);
+            const sourceArmies = sourceT?.armies ?? 0;
             const maxDice = Math.max(1, Math.min(3, sourceArmies - 1));
+            const validPair = Boolean(
+              sourceT && targetT &&
+              sourceT.ownerId === user?.username &&
+              targetT.ownerId !== user?.username &&
+              sourceT.connections.includes(targetT.id) &&
+              sourceArmies > 1
+            );
+            const odds = validPair ? calculateCombatOdds(sourceArmies, targetT!.armies) : null;
+            const winPct = odds ? Math.round(odds.winProbability * 100) : 0;
             return (
             <div className="space-y-3 flex-1 flex flex-col">
               <div className="text-xs text-muted-foreground text-center px-2">
                 Seleziona il tuo territorio (Sorgente) e un territorio nemico confinante (Bersaglio).
               </div>
+
+              {odds && (
+                <div className="p-2.5 rounded-lg bg-black/30 border border-white/10 text-xs space-y-1">
+                  <div className="flex items-center justify-between font-bold">
+                    <span className="text-muted-foreground uppercase tracking-wider text-[10px]">Probabilità vittoria</span>
+                    <span className={`font-mono tabular-nums ${winPct >= 70 ? 'text-emerald-400' : winPct >= 40 ? 'text-amber-400' : 'text-red-400'}`}>
+                      {winPct}%
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[10px] text-muted-foreground font-mono tabular-nums">
+                    <span>Perdite attese Att: ~{odds.expectedAttackerLosses.toFixed(1)}</span>
+                    <span>Dif: ~{odds.expectedDefenderLosses.toFixed(1)}</span>
+                  </div>
+                </div>
+              )}
               
               <button 
                 disabled={!selectedTerritoryId || !targetTerritoryId || sourceArmies <= 1}
@@ -216,6 +242,15 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                 className="w-full py-3 bg-destructive text-destructive-foreground rounded-md text-sm font-black shadow-sm disabled:opacity-50 hover:bg-destructive/90 transition-transform active:scale-95 uppercase tracking-wide flex justify-center items-center gap-2"
               >
                 <Swords size={18} /> Attacca ({maxDice} {maxDice === 1 ? 'Dado' : 'Dadi'})
+              </button>
+
+              <button 
+                disabled={!validPair}
+                onClick={() => selectedTerritoryId && targetTerritoryId && blitzAttack(gameId, selectedTerritoryId, targetTerritoryId, 1)}
+                className="w-full py-2.5 bg-amber-600 text-white rounded-md text-xs font-black shadow-sm disabled:opacity-50 hover:bg-amber-500 transition-transform active:scale-95 uppercase tracking-wider flex justify-center items-center gap-1.5"
+                title="Risolvi subito il combattimento fino alla conquista o a 1 armata residua"
+              >
+                <Zap size={14} /> Blitz fino a conquista
               </button>
               
               <div className="mt-auto pt-4">
@@ -249,8 +284,14 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                   <div className="flex justify-between items-center pt-2">
                     <span className="text-muted-foreground">Dadi Attacco:</span>
                     <div className="flex gap-2">
-                      {gameData.pendingAttack.attackerDice.map((d: number, i: number) => (
-                        <RollingDice key={`a-${i}-${d}`} value={d} color="red" delayMs={i * 80} />
+                      {Array.from({ length: gameData.pendingAttack.attackerDiceCount ?? gameData.pendingAttack.attackerDice.length }).map((_, i) => (
+                        <div
+                          key={`hidden-${i}`}
+                          className="w-8 h-8 rounded-md bg-red-600/80 border border-red-400/60 shadow flex items-center justify-center font-black text-white text-sm select-none"
+                          title="Dado coperto finché non scegli la difesa"
+                        >
+                          ?
+                        </div>
                       ))}
                     </div>
                   </div>
