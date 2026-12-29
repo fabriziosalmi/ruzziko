@@ -3,12 +3,14 @@ import { useState, useRef, useEffect } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { CardsPanel } from './CardsPanel';
 import { ContinentBar } from './ContinentBar';
-import { Info, Target, Users, Bot, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Info, Target, Users, Bot, ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-react';
 
 export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
   const { gameData, user } = useGameStore();
   const phase = gameData?.phase ?? 'SETUP';
   const [collapsed, setCollapsed] = useState(false);
+  const [objectivePinned, setObjectivePinned] = useState(false);
+  const [objectiveHover, setObjectiveHover] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -103,21 +105,85 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
         </div>
       </div>
 
-      {/* OBIETTIVO SEGRETO */}
-      {myPlayer?.objective && (
-        <div className="shrink-0 relative group">
-          <h2 className="text-lg font-bold mb-3 uppercase tracking-wide text-primary flex items-center gap-2">
-            <Target size={18} /> Obiettivo Segreto
-          </h2>
-          <div className="bg-red-950/20 backdrop-blur-md border border-red-500/20 p-4 rounded-xl text-sm italic text-red-100 shadow-inner relative overflow-hidden">
-            <div className="absolute -right-4 -top-4 w-16 h-16 bg-red-600/10 rounded-full blur-2xl pointer-events-none group-hover:bg-red-600/20 transition-all"></div>
-            <div className="absolute top-2 right-2 border-2 border-red-500/40 text-red-500/40 font-black text-[8px] uppercase tracking-widest px-1 py-0.5 rounded rotate-12 pointer-events-none">
-              Classified
-            </div>
-            {myPlayer.objective.description}
+      {/* OBIETTIVO SEGRETO (Peek-to-Reveal + progresso) */}
+      {myPlayer?.objective && (() => {
+        const obj = myPlayer.objective;
+        const revealed = objectivePinned || objectiveHover;
+        let progressLabel: string | null = null;
+        let progressPct = 0;
+
+        if (obj.type === 'TERRITORIES' && obj.targetCount) {
+          const owned = gameData.territories.filter((t: any) => t.ownerId === myPlayer.id).length;
+          progressPct = Math.min(100, Math.round((owned / obj.targetCount) * 100));
+          progressLabel = `${owned} / ${obj.targetCount} territori`;
+        } else if (obj.type === 'CONTINENTS' && obj.targetContinents && obj.targetContinents.length > 0) {
+          const completed = obj.targetContinents.filter((contId: string) => {
+            const ts = gameData.territories.filter((t: any) => t.continentId === contId);
+            return ts.length > 0 && ts.every((t: any) => t.ownerId === myPlayer.id);
+          }).length;
+          progressPct = Math.min(100, Math.round((completed / obj.targetContinents.length) * 100));
+          progressLabel = `${completed} / ${obj.targetContinents.length} continenti`;
+        } else if (obj.type === 'ELIMINATE_COLOR' && obj.targetColor) {
+          const targetP = gameData.players.find((p: any) => p.color === obj.targetColor);
+          if (targetP) {
+            const left = gameData.territories.filter((t: any) => t.ownerId === targetP.id).length;
+            progressLabel = left === 0 ? 'Eliminato' : `${left} territori rimasti`;
+            progressPct = left === 0 ? 100 : 0;
+          }
+        }
+
+        return (
+          <div className="shrink-0 relative">
+            <h2 className="text-lg font-bold mb-3 uppercase tracking-wide text-primary flex items-center gap-2">
+              <Target size={18} /> Obiettivo Segreto
+              <button
+                type="button"
+                onClick={() => setObjectivePinned(v => !v)}
+                className="ml-auto p-1 rounded hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors"
+                title={objectivePinned ? 'Copri obiettivo' : 'Blocca visibile'}
+              >
+                {revealed ? <Eye size={14} /> : <EyeOff size={14} />}
+              </button>
+            </h2>
+            <button
+              type="button"
+              onClick={() => setObjectivePinned(v => !v)}
+              onMouseEnter={() => setObjectiveHover(true)}
+              onMouseLeave={() => setObjectiveHover(false)}
+              className="w-full text-left bg-red-950/25 border border-red-500/25 hover:border-red-400/50 p-4 rounded-xl text-sm relative overflow-hidden transition-colors"
+              aria-expanded={revealed}
+            >
+              <div className="absolute top-2 right-2 border border-red-500/40 text-red-400/60 font-black text-[8px] uppercase tracking-widest px-1 py-0.5 rounded rotate-6 pointer-events-none">
+                Classified
+              </div>
+              {revealed ? (
+                <div className="space-y-2.5 pr-10">
+                  <div className="italic text-red-100 leading-snug">{obj.description}</div>
+                  {progressLabel && (
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px] font-mono tabular-nums text-red-200/80">
+                        <span>Progresso</span>
+                        <span>{progressLabel}</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-black/40 overflow-hidden">
+                        <div
+                          className="h-full bg-red-400 transition-all duration-300"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="py-1 flex items-center gap-2 text-xs font-semibold text-red-200/75 uppercase tracking-wider">
+                  <EyeOff size={14} className="shrink-0 opacity-70" />
+                  <span>Passa o clicca per svelare</span>
+                </div>
+              )}
+            </button>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* CARTE */}
       {myPlayer && phase !== 'SETUP' && (
