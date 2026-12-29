@@ -233,6 +233,8 @@ function App() {
             <div>
               <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Nome Utente</label>
               <input 
+                name="username"
+                autoComplete="username"
                 className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
                 value={username} onChange={e => setUsername(e.target.value)} required 
                 placeholder="Generale"
@@ -244,6 +246,8 @@ function App() {
                   <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Email <span className="opacity-50 lowercase font-normal">(opzionale)</span></label>
                   <input 
                     type="email"
+                    name="email"
+                    autoComplete="email"
                     className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
                     value={email} onChange={e => setEmail(e.target.value)} 
                     placeholder="email@example.com"
@@ -252,6 +256,8 @@ function App() {
                 <div>
                   <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Codice invito <span className="opacity-50 lowercase font-normal">(se richiesto dal server)</span></label>
                   <input 
+                    name="inviteCode"
+                    autoComplete="off"
                     className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
                     value={inviteCode} onChange={e => setInviteCode(e.target.value)} 
                     placeholder="opzionale"
@@ -263,6 +269,8 @@ function App() {
               <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Password</label>
               <input 
                 type="password"
+                name="password"
+                autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
                 className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
                 value={password} onChange={e => setPassword(e.target.value)} required 
                 placeholder="••••••••"
@@ -279,7 +287,7 @@ function App() {
   }
 
   return (
-    <div className="h-screen bg-background text-foreground flex flex-col overflow-hidden">
+    <div className="h-dvh bg-background text-foreground flex flex-col overflow-hidden">
       {/* Header ultra-compatto — icone only */}
       <div className="flex justify-between items-center px-4 py-1.5 bg-card/80 backdrop-blur-xl border-b border-white/5 shrink-0 z-30 relative shadow-sm">
         <h1 className="text-xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-primary to-orange-500 drop-shadow-sm">RUZZIKO</h1>
@@ -298,6 +306,7 @@ function App() {
             onClick={() => setTheme(t => (t === 'atlas' ? 'war-room' : 'atlas'))}
             className="p-2 border border-border/40 bg-white/5 text-foreground rounded-lg hover:bg-white/10 transition-all"
             title={theme === 'atlas' ? 'Tema War Room (scuro)' : 'Tema Atlante Storico (chiaro)'}
+            aria-label={theme === 'atlas' ? 'Passa al tema War Room' : 'Passa al tema Atlante Storico'}
           >
             {theme === 'atlas' ? <Moon size={16} /> : <Sun size={16} />}
           </button>
@@ -310,6 +319,7 @@ function App() {
                 : 'border-border/40 bg-white/5 text-muted-foreground hover:text-foreground'
             }`}
             title={audioEnabled ? 'Disattiva audio' : 'Attiva audio'}
+            aria-label={audioEnabled ? 'Disattiva audio' : 'Attiva audio'}
           >
             {audioEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
@@ -321,6 +331,7 @@ function App() {
               rel="noopener noreferrer"
               className="p-2 border border-emerald-500/40 text-emerald-400 rounded-lg hover:bg-emerald-500/10 transition-all"
               title="Apri stanza vocale"
+              aria-label="Apri stanza vocale"
             >
               <Mic size={16} />
             </a>
@@ -334,6 +345,7 @@ function App() {
                   : 'border-amber-500/40 text-amber-400 hover:bg-amber-500/10'
               }`}
               title={gameData.paused ? 'Riprendi partita' : 'Metti in pausa la partita'}
+              aria-label={gameData.paused ? 'Riprendi partita' : 'Metti in pausa la partita'}
             >
               {gameData.paused ? <Play size={16} /> : <Pause size={16} />}
             </button>
@@ -343,6 +355,7 @@ function App() {
               onClick={leaveRoom}
               className="p-2 border border-orange-500/40 text-orange-400 rounded-lg hover:bg-orange-500/10 transition-all"
               title="Esci dalla stanza"
+              aria-label="Esci dalla stanza"
             >
               <X size={16} />
             </button>
@@ -352,11 +365,12 @@ function App() {
               onClick={() => setIsAdminModalOpen(true)}
               className="p-2 border border-primary/40 text-primary rounded-lg hover:bg-primary/10 transition-all"
               title="Gestione Stanza"
+              aria-label="Gestione Stanza"
             >
               <Settings size={16} />
             </button>
           )}
-          <button onClick={logout} className="p-2 border border-border/40 bg-white/5 rounded-lg hover:bg-destructive/20 hover:text-destructive hover:border-destructive/50 transition-all" title="Logout">
+          <button onClick={logout} className="p-2 border border-border/40 bg-white/5 rounded-lg hover:bg-destructive/20 hover:text-destructive hover:border-destructive/50 transition-all" title="Logout" aria-label="Esci dall'account">
             <LogOut size={16} />
           </button>
         </div>
@@ -494,7 +508,7 @@ function App() {
           <DiceArena />
 
           {/* Slim Cartographic Status Strip */}
-          <div className="h-9 bg-[#0a1322] border-t border-white/8 flex items-center justify-between px-4 shrink-0 text-[11px] font-medium text-muted-foreground z-30 relative gap-4">
+          <div className="h-9 bg-[#0a1322] border-t border-white/8 flex items-center justify-between px-4 shrink-0 text-[11px] font-medium text-muted-foreground z-30 relative gap-4 [contain:layout_paint]">
             <div className="flex items-center gap-2 shrink-0">
               <Wifi size={11} className="text-emerald-500" />
               <span className="font-mono uppercase tracking-wider text-foreground/80 text-[10px]">
@@ -530,8 +544,14 @@ function App() {
 
       {/* Room Host / Admin Settings Modal */}
       {canManageRoom && isAdminModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-card w-full max-w-md rounded-xl shadow-2xl overflow-hidden border border-border">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Gestione Stanza"
+          onClick={() => setIsAdminModalOpen(false)}
+        >
+          <div className="bg-card w-full max-w-md rounded-xl shadow-2xl overflow-hidden border border-border" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center px-6 py-4 border-b bg-muted/30">
               <h2 className="text-lg font-bold text-primary flex items-center gap-2">
                 <Settings size={20} /> Impostazioni Admin
