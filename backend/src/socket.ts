@@ -74,6 +74,8 @@ export const sanitizeGameForPlayer = (game: Game, viewerUsername: string | null)
   pendingMove: game.pendingMove,
   turnStartedAt: game.turnStartedAt,
   winnerId: game.winnerId,
+  paused: game.paused,
+  pausedBy: game.pausedBy,
   setupSubPhase: game.setupSubPhase,
   setupArmiesRemaining: game.setupArmiesRemaining,
 });
@@ -119,7 +121,7 @@ export const setupSockets = (io: Server) => {
     const existing = pendingTurnTimeouts[gameId];
     if (existing) clearTimeout(existing);
     const game = games[gameId];
-    if (!game || !game.settings.turnTimerSeconds || game.phase === 'FINISHED' || game.phase === 'SETUP') return;
+    if (!game || game.paused || !game.settings.turnTimerSeconds || game.phase === 'FINISHED' || game.phase === 'SETUP') return;
     const ms = game.settings.turnTimerSeconds * 1000;
     pendingTurnTimeouts[gameId] = setTimeout(() => autoSkip(gameId), ms);
   };
@@ -224,7 +226,7 @@ export const setupSockets = (io: Server) => {
   /** Auto-advance the active player's phase when their turn timer fires. */
   const autoSkip = (gameId: string) => {
     const game = games[gameId];
-    if (!game || game.phase === 'FINISHED' || game.phase === 'SETUP') return;
+    if (!game || game.paused || game.phase === 'FINISHED' || game.phase === 'SETUP') return;
     const player = game.players[game.currentPlayerIndex];
     if (!player) return;
 
@@ -392,11 +394,48 @@ export const setupSockets = (io: Server) => {
       }
     });
 
+    socket.on('toggle_pause', ({ gameId: rawId }: { gameId: string }) => {
+      const gameId = normalizeGameId(rawId);
+      if (!gameId) return;
+      const game = games[gameId];
+      if (!game || game.phase === 'FINISHED' || game.phase === 'SETUP') return;
+      const isParticipant = game.players.some(p => p.id === auth.username);
+      if (!isParticipant && auth.role !== 'ADMIN') {
+        socket.emit('error', 'Solo i giocatori della partita possono metterla in pausa');
+        return;
+      }
+
+      if (!game.paused) {
+        game.paused = true;
+        game.pausedBy = auth.username;
+        clearGameTimers(gameId);
+        game.addLog(`${auth.username} ha messo in pausa la partita.`);
+      } else {
+        game.paused = false;
+        game.pausedBy = null;
+        game.addLog(`${auth.username} ha ripreso la partita.`);
+        if (game.phase === 'DEFEND' && game.pendingAttack) {
+          const targetId = game.pendingAttack.targetTerritoryId;
+          const defenderId = game.pendingAttack.defenderId;
+          pendingDefendTimeouts[gameId] = setTimeout(() => {
+            const g = games[gameId];
+            if (g && !g.paused && g.phase === 'DEFEND' && g.pendingAttack?.defenderId === defenderId) {
+              const targetT = g.territories.find(t => t.id === targetId);
+              if (targetT) processDefend(gameId, null, Math.max(1, Math.min(3, targetT.armies)));
+            }
+          }, DEFAULT_DEFEND_TIMEOUT_MS);
+        }
+        scheduleTurnTimeout(gameId);
+      }
+      broadcastGame(gameId, game);
+    });
+
     socket.on('next_phase', ({ gameId: rawId }: { gameId: string }) => {
       const gameId = normalizeGameId(rawId);
       if (!gameId) return;
       const game = games[gameId];
       if (!game) return;
+      if (game.paused) { socket.emit('error', 'La partita è in pausa'); return; }
 
       const currentPlayer = game.players[game.currentPlayerIndex];
       if (currentPlayer?.id !== auth.username) return;
@@ -430,6 +469,7 @@ export const setupSockets = (io: Server) => {
       if (!gameId) return;
       const game = games[gameId];
       if (!game || game.phase !== 'DRAFT') return;
+      if (game.paused) { socket.emit('error', 'La partita è in pausa'); return; }
       const player = game.players[game.currentPlayerIndex];
       if (!player || player.id !== auth.username) return;
 
@@ -474,6 +514,7 @@ export const setupSockets = (io: Server) => {
       if (!gameId) return;
       const game = games[gameId];
       if (!game || game.phase !== 'DRAFT') return;
+      if (game.paused) { socket.emit('error', 'La partita è in pausa'); return; }
 
       const currentPlayer = game.players[game.currentPlayerIndex];
       if (!currentPlayer || currentPlayer.id !== auth.username) return;
@@ -501,6 +542,7 @@ export const setupSockets = (io: Server) => {
       if (!gameId) return;
       const game = games[gameId];
       if (!game || game.phase !== 'ATTACK') return;
+      if (game.paused) { socket.emit('error', 'La partita è in pausa'); return; }
 
       const currentPlayer = game.players[game.currentPlayerIndex];
       if (currentPlayer?.id !== auth.username) return;
@@ -546,6 +588,8 @@ export const setupSockets = (io: Server) => {
     socket.on('defend', ({ gameId: rawId, diceCount }: { gameId: string, diceCount: number }) => {
       const gameId = normalizeGameId(rawId);
       if (!gameId) return;
+      const game = games[gameId];
+      if (game?.paused) { socket.emit('error', 'La partita è in pausa'); return; }
       processDefend(gameId, auth.username, diceCount);
     });
 
@@ -554,6 +598,7 @@ export const setupSockets = (io: Server) => {
       if (!gameId) return;
       const game = games[gameId];
       if (!game || game.phase !== 'POST_CONQUEST' || !game.pendingMove) return;
+      if (game.paused) { socket.emit('error', 'La partita è in pausa'); return; }
       const player = game.players[game.currentPlayerIndex];
       if (!player || player.id !== auth.username) return;
 
@@ -579,6 +624,7 @@ export const setupSockets = (io: Server) => {
       if (!gameId) return;
       const game = games[gameId];
       if (!game || game.phase !== 'FORTIFY') return;
+      if (game.paused) { socket.emit('error', 'La partita è in pausa'); return; }
 
       const currentPlayer = game.players[game.currentPlayerIndex];
       if (!currentPlayer || currentPlayer.id !== auth.username) return;
@@ -618,7 +664,7 @@ export const setupSockets = (io: Server) => {
         pendingDisconnectTimeouts[disconnectKey] = setTimeout(() => {
           delete pendingDisconnectTimeouts[disconnectKey];
           const g = games[gameId];
-          if (!g || g.phase === 'FINISHED' || g.phase === 'SETUP') return;
+          if (!g || g.paused || g.phase === 'FINISHED' || g.phase === 'SETUP') return;
           if (g.players[g.currentPlayerIndex]?.id !== auth.username) return;
           g.addLog(`${auth.username} si è disconnesso, turno saltato.`);
           autoSkip(gameId);

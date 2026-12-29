@@ -68,6 +68,8 @@ export class Game {
   public pendingMove: PendingMove | null = null;
   public turnStartedAt: number = 0;
   public winnerId: string | null = null;
+  public paused: boolean = false;
+  public pausedBy: string | null = null;
 
   // Manual SETUP bookkeeping
   public setupSubPhase: SetupSubPhase = null;

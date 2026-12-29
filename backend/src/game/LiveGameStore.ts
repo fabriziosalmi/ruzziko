@@ -45,6 +45,38 @@ export const dropLiveGame = async (gameId: string): Promise<void> => {
 };
 
 /**
+ * Flush all pending debounced snapshots and persist every in-flight game
+ * immediately. Used on graceful shutdown (SIGTERM/SIGINT) so no move is lost
+ * inside the 250ms debounce window.
+ */
+export const flushAllLiveGames = async (gamesMap: Record<string, Game>): Promise<void> => {
+  for (const [, timer] of pendingSnapshots) {
+    clearTimeout(timer);
+  }
+  pendingSnapshots.clear();
+
+  const ops = Object.entries(gamesMap).map(async ([id, game]) => {
+    if (!id) return;
+    if (game.phase === 'FINISHED') {
+      await prisma.liveGame.deleteMany({ where: { id } }).catch(() => null);
+      return;
+    }
+    try {
+      const stateJson = JSON.stringify(serializeGame(game));
+      await prisma.liveGame.upsert({
+        where: { id },
+        update: { stateJson },
+        create: { id, stateJson },
+      });
+    } catch (err) {
+      console.error(`[LiveGame] flush failed for ${id}`, err);
+    }
+  });
+
+  await Promise.all(ops);
+};
+
+/**
  * Reload all in-flight games from disk and reattach class prototypes so methods
  * (Game.nextTurn, Game.placeSetupArmy, etc.) work. Returns the rehydrated map.
  */
@@ -69,7 +101,7 @@ export const restoreLiveGames = async (): Promise<Record<string, Game>> => {
   return out;
 };
 
-const serializeGame = (game: Game) => ({
+export const serializeGame = (game: Game) => ({
   id: game.id,
   players: game.players.map(p => ({
     id: p.id, name: p.name, color: p.color, type: p.type, difficulty: p.difficulty,
@@ -89,11 +121,13 @@ const serializeGame = (game: Game) => ({
   pendingMove: game.pendingMove,
   turnStartedAt: game.turnStartedAt,
   winnerId: game.winnerId,
+  paused: game.paused,
+  pausedBy: game.pausedBy,
   setupSubPhase: game.setupSubPhase,
   setupArmiesRemaining: game.setupArmiesRemaining,
 });
 
-const deserializeGame = (state: any): Game => {
+export const deserializeGame = (state: any): Game => {
   const game = new Game(state.id);
   game.players = (state.players || []).map((p: any) => Object.assign(Object.create(Player.prototype), {
     objective: null, cards: [], conqueredThisTurn: false, ...p
@@ -111,6 +145,8 @@ const deserializeGame = (state: any): Game => {
   game.pendingMove = state.pendingMove ?? null;
   game.turnStartedAt = state.turnStartedAt ?? 0;
   game.winnerId = state.winnerId ?? null;
+  game.paused = Boolean(state.paused);
+  game.pausedBy = state.pausedBy ?? null;
   game.setupSubPhase = state.setupSubPhase ?? null;
   game.setupArmiesRemaining = state.setupArmiesRemaining ?? {};
   return game;

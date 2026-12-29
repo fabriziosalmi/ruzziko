@@ -57,6 +57,10 @@ export class BotClient {
       return;
     }
 
+    if (gameData.paused) {
+      return;
+    }
+
     if (gameData.phase === 'DEFEND' && gameData.pendingAttack) {
       const me = gameData.players.find((p: any) => p.name === this.botName);
       if (me && gameData.pendingAttack.defenderId === me.id) {

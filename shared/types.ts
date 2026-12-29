@@ -92,6 +92,8 @@ export interface GameStateDTO {
   pendingMove: PendingMoveDTO | null;
   turnStartedAt: number;
   winnerId: string | null;
+  paused?: boolean;
+  pausedBy?: string | null;
   setupSubPhase: SetupSubPhase;
   setupArmiesRemaining: Record<string, number>;
 }

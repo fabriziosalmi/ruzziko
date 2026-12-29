@@ -45,6 +45,7 @@ interface GameState {
   tradeCards: (gameId: string, cardIndices: number[]) => void;
   moveAfterConquest: (gameId: string, armies: number) => void;
   setupPlace: (gameId: string, territoryId: string) => void;
+  togglePause: (gameId: string) => void;
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
@@ -206,5 +207,10 @@ export const useGameStore = create<GameState>((set, get) => ({
   setupPlace: (gameId, territoryId) => {
     const { socket } = get();
     if (socket) socket.emit('setup_place', { gameId, territoryId });
+  },
+
+  togglePause: (gameId) => {
+    const { socket } = get();
+    if (socket) socket.emit('toggle_pause', { gameId });
   }
 }));

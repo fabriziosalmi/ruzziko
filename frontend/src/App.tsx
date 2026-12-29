@@ -19,10 +19,10 @@ import { LobbyView } from './components/LobbyView';
 import { GameControls } from './components/GameControls';
 import { GameInfoSidebar } from './components/GameInfoSidebar';
 import { DiceArena } from './components/DiceArena';
-import { Shield, Settings, X, Plus, LogOut, Play, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
+import { Shield, Settings, X, Plus, LogOut, Play, Pause, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
 
 function App() {
-  const { token, user, setToken, logout, connectSocket, disconnectSocket, connected, gameData, selectTerritory, selectedTerritoryId } = useGameStore();
+  const { token, user, setToken, logout, connectSocket, disconnectSocket, connected, gameData, selectTerritory, selectedTerritoryId, togglePause } = useGameStore();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -158,6 +158,19 @@ function App() {
             </div>
           )}
           <QuickHelp />
+          {connected && gameData && gameData.phase !== 'SETUP' && gameData.phase !== 'FINISHED' && (
+            <button
+              onClick={() => togglePause(gameId)}
+              className={`p-2 border rounded-lg transition-all ${
+                gameData.paused
+                  ? 'border-emerald-500/50 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
+                  : 'border-amber-500/40 text-amber-400 hover:bg-amber-500/10'
+              }`}
+              title={gameData.paused ? 'Riprendi partita' : 'Metti in pausa la partita'}
+            >
+              {gameData.paused ? <Play size={16} /> : <Pause size={16} />}
+            </button>
+          )}
           {connected && (
             <button
               onClick={disconnectSocket}
@@ -183,6 +196,19 @@ function App() {
       </div>
 
       {connected && <TurnBanner />}
+
+      {connected && gameData?.paused && (
+        <div className="bg-amber-500/15 border-b border-amber-500/40 text-amber-200 px-4 py-2 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-3 shrink-0 z-20">
+          <Pause size={14} className="text-amber-400" />
+          <span>Partita in pausa{gameData.pausedBy ? ` (da ${gameData.pausedBy})` : ''}</span>
+          <button
+            onClick={() => togglePause(gameId)}
+            className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black tracking-wider transition-colors flex items-center gap-1"
+          >
+            <Play size={10} /> Riprendi
+          </button>
+        </div>
+      )}
 
       {!connected ? (
         <div className="flex-1 relative bg-[#060d1f] bg-tactical-animated flex items-center justify-center overflow-y-auto py-10">
