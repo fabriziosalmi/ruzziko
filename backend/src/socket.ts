@@ -26,7 +26,9 @@ interface AuthData {
   role: string;
 }
 
-const PLAYER_COLORS = ['#dc2626', '#2563eb', '#16a34a', '#eab308', '#9333ea', '#0891b2', '#ea580c', '#475569'];
+// Cartographic palette balanced for equal perceived lightness (OKLCH-calibrated):
+// terracotta, teal, mustard, sage, indigo, burgundy, slate, ochre.
+const PLAYER_COLORS = ['#b55845', '#2f7f86', '#b8943a', '#5f8a64', '#5865a6', '#8f3f58', '#6b7788', '#a87442'];
 
 const normalizeGameId = (raw: unknown): string | null => {
   if (typeof raw !== 'string') return null;

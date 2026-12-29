@@ -221,20 +221,30 @@ export const WorldSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId
       const r1 = regions.find(r => r.id === route[0]);
       const r2 = regions.find(r => r.id === route[1]);
       if (!r1 || !r2) return null;
+      const mx = (r1.cx + r2.cx) / 2;
+      const my = (r1.cy + r2.cy) / 2;
+      const dx = r2.cx - r1.cx;
+      const dy = r2.cy - r1.cy;
+      const len = Math.hypot(dx, dy) || 1;
+      const curve = Math.min(36, len * 0.18);
+      const qx = mx - (dy / len) * curve;
+      const qy = my + (dx / len) * curve;
       return (
-        <line 
-          key={i} 
-          x1={r1.cx} y1={r1.cy} 
-          x2={r2.cx} y2={r2.cy} 
-          stroke="#fff" 
-          strokeWidth="2.5" strokeDasharray="8,6" className="opacity-60 pointer-events-none drop-shadow-[0_0_5px_rgba(255,255,255,0.5)] animate-dash-flow" 
+        <path
+          key={i}
+          d={`M ${r1.cx} ${r1.cy} Q ${qx} ${qy} ${r2.cx} ${r2.cy}`}
+          fill="none"
+          stroke="rgba(226,232,240,0.45)"
+          strokeWidth="1.5"
+          strokeDasharray="6,6"
+          className="pointer-events-none animate-dash-flow"
         />
       );
     });
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto rounded-3xl bg-black/20 backdrop-blur-sm border border-white/10 p-6 relative shadow-[0_0_50px_rgba(0,0,0,0.5)]">
+    <div className="w-full max-w-5xl mx-auto rounded-2xl bg-[#0b1626]/70 border border-white/10 p-4 relative shadow-2xl">
       <svg viewBox="-2.5 10.5 965 503" className="w-full max-h-[80vh] h-auto">
         {/* Rotte navali (dietro ai territori) */}
         <g id="sea-routes">
