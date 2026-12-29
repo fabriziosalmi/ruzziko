@@ -267,11 +267,16 @@ export const WorldSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId
           ))}
         </g>
 
-        <g id="army-badges" className="pointer-events-none">
+        <g id="army-badges">
           {regions.map((region) => (
-            <g key={`badge-${region.id}`}>
+            <g
+              key={`badge-${region.id}`}
+              onClick={() => onTerritoryClick(region.id)}
+              className="cursor-pointer"
+            >
+              <title>{region.title}</title>
               <circle cx={region.cx} cy={region.cy} r="12" fill="#ffffff" stroke={getOwnerColor(getTerritory(region.id)?.ownerId ?? null)} strokeWidth="3" />
-              <text x={region.cx} y={region.cy + 4.5} textAnchor="middle" fill="#111827" className="font-black text-[12px] tabular-nums">
+              <text x={region.cx} y={region.cy + 4.5} textAnchor="middle" fill="#111827" className="font-black text-[12px] tabular-nums pointer-events-none">
                 {getArmies(region.id)}
               </text>
             </g>
