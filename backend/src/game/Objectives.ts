@@ -59,7 +59,7 @@ const CANONICAL_OBJECTIVES_BY_MAP: Partial<Record<string, Omit<Objective, 'id'>[
 export const buildObjectivePool = (map: MapData, playerColors: string[]): Objective[] => {
   const pool: Objective[] = [];
 
-  // If a canonical deck exists for this map, use it (Risiko-style). Otherwise
+  // If a canonical deck exists for this map, use it (classic style). Otherwise
   // fall back to the dynamic generator below — useful for maps without
   // multiple continents (italy, world) where canonical objectives don't apply.
   const canonical = CANONICAL_OBJECTIVES_BY_MAP[map.id];

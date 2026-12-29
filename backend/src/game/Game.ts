@@ -35,7 +35,7 @@ export interface PendingMove {
   maxArmies: number;
 }
 
-// Standard Risiko initial-army count per player.
+// Classic initial-army count per player.
 const INITIAL_ARMIES_BY_PLAYER_COUNT: Record<number, number> = {
   2: 40, 3: 35, 4: 30, 5: 25, 6: 20, 7: 18, 8: 16
 };
@@ -147,7 +147,7 @@ export class Game {
         }
       });
 
-      // Distribute remaining initial armies (Risiko standard) on owned territories.
+      // Distribute remaining initial armies (classic standard) on owned territories.
       this.players.forEach(p => {
         const owned = this.territories.filter(t => t.ownerId === p.id);
         if (owned.length === 0) return;

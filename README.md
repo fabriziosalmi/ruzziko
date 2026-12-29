@@ -8,7 +8,7 @@ Ruzziko is self-hosted, single-origin in production via nginx, and runs comforta
 
 ### Gameplay & Rules
 - **Authoritative real-time engine**: Server-enforced phases (`SETUP`, `DRAFT`, `ATTACK`, `DEFEND`, `POST_CONQUEST`, `FORTIFY`, `FINISHED`) with per-socket state sanitization (opponents never see your cards, secret objective, or attacker dice values during `DEFEND`).
-- **Rule presets**: Choose between **RisiKo! Italiano (3v3)** (defender rolls up to 3 dice) and **Risk Internazionale (3v2)** (defender rolls up to 2 dice) when starting a room.
+- **Rule presets**: Choose between **Classico Italiano (3v3)** (defender rolls up to 3 dice) and **Internazionale (3v2)** (defender rolls up to 2 dice) when starting a room.
 - **Exact combat odds & Blitz**: Memoized dynamic-programming win probability and expected-loss preview during `ATTACK`, plus an authoritative `attack_blitz` command that resolves rounds until conquest or a 1-army floor.
 - **Multiple vector maps**: **World**, **Europe**, **Italy**, and **Rome** (57 districts/quarters), lazy-loaded as separate chunks and validated for bidirectionality and connectivity at startup.
 - **Cards, objectives & AI bots**: Italian fixed card trades (`4 / 6 / 8 / 10 / 12` plus `+2` owned-territory bonus), secret objectives with a Peek-to-Reveal progress card, and autonomous AI bots with front-line drafting, favorable-attack heuristics, and interior-to-frontline fortification.

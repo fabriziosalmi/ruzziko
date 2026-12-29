@@ -80,6 +80,6 @@ describe('Manual SETUP phase', () => {
     expect(g.setupSubPhase).toBeNull();
     // Total armies on the board should equal initial count per player * players.
     const total = g.territories.reduce((s, t) => s + t.armies, 0);
-    expect(total).toBe(40 + 40); // 2 players => 40 each (Risiko standard)
+    expect(total).toBe(40 + 40); // 2 players => 40 each (classic standard)
   });
 });

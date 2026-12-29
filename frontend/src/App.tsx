@@ -596,7 +596,7 @@ function App() {
                         onClick={() => setMaxDefenderDice(3)}
                         className={`py-1.5 text-[11px] font-bold rounded transition-colors ${maxDefenderDice === 3 ? 'bg-amber-600 text-white' : 'text-muted-foreground hover:text-white'}`}
                       >
-                        RisiKo! ITA (3v3)
+                        Classico ITA (3v3)
                       </button>
                       <button
                         type="button"

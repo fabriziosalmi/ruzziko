@@ -26,7 +26,7 @@ export const buildDeck = (territoryIds: string[]): Card[] => {
 };
 
 /**
- * Calculates armies from exchanging 3 cards according to standard Italian Risiko! rules.
+ * Calculates armies from exchanging 3 cards according to classic Italian rules.
  * 3 Cannons = 4
  * 3 Infantry = 6
  * 3 Cavalry = 8

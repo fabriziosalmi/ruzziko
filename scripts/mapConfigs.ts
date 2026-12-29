@@ -84,7 +84,7 @@ export const worldConfig: MapConfig = {
     // ...possiamo generare i continenti proceduralmente per ora, o mettere tutto in "Mondo".
   ],
   seaRoutes: [
-    // Rotte classiche di Risiko
+    // Rotte classiche
     ['BR', 'SN'], // Brasile - Africa (Senegal)
     ['US', 'RU'], // Alaska - Kamchatka (assumendo US = Alaska e RU = Kamchatka)
     ['GL', 'IS'], // Groenlandia - Islanda

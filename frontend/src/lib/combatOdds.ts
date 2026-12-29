@@ -1,5 +1,5 @@
 /**
- * Exact combat outcome probabilities for Risiko (tie goes to defender,
+ * Exact combat outcome probabilities (tie goes to defender,
  * up to 3 attacking dice vs up to 3 defending dice) computed via dynamic
  * programming with memoization. Runs in <1ms for typical army stacks.
  */
