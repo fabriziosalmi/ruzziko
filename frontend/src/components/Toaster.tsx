@@ -12,7 +12,7 @@ export const Toaster = () => {
           <div
             key={t.id}
             onClick={() => dismiss(t.id)}
-            className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.5)] cursor-pointer text-sm font-bold border backdrop-blur-2xl transition-all hover:scale-[1.02] active:scale-95 animate-in slide-in-from-right-8 fade-in duration-300 ${
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl cursor-pointer text-sm font-bold border transition-all hover:scale-[1.02] active:scale-95 animate-in slide-in-from-right-8 fade-in duration-200 ${
               t.kind === 'error'
                 ? 'bg-red-950/60 text-red-100 border-red-500/40'
                 : t.kind === 'success'

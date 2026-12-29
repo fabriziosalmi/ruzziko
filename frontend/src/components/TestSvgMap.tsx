@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { TerritoryDTO as Territory } from '../../../shared/types';
 import { useGameStore } from '../store/useGameStore';
 
@@ -15,7 +14,7 @@ export const TestSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
   const getTerritory = (id: string) => territories.find(t => t.id === id);
   const getOwnerColor = (ownerId: string | null) => {
     if (!ownerId) return '#e5e7eb';
-    const player = useGameStore.getState().gameData?.players.find((p: any) => p.id === ownerId);
+    const player = useGameStore.getState().gameData?.players.find(p => p.id === ownerId);
     
     // Per garantire che SVG non veda il fill vuoto e ignori il colore
     if (player && player.color) {

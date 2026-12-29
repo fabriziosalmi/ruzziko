@@ -38,7 +38,7 @@ export const QuickHelp = () => {
         Regole
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Guida rapida" onClick={() => setOpen(false)}>
           <div className="bg-card w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-xl border border-border shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="sticky top-0 bg-card flex justify-between items-center px-6 py-4 border-b z-10">
               <h2 className="text-lg font-black uppercase tracking-wide flex items-center gap-2">

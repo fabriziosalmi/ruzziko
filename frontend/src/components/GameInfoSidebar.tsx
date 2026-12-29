@@ -76,7 +76,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
           <Info size={18} /> Info Partita
         </h2>
         
-        <div className="space-y-3 bg-black/20 backdrop-blur-md border border-white/5 p-3 rounded-xl shadow-inner">
+        <div className="space-y-3 bg-black/25 border border-white/8 p-3 rounded-xl">
           <div className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-muted-foreground">Fase Attuale:</span>
             <span className="bg-primary/10 text-primary px-2 py-1 rounded-md font-bold w-fit">
@@ -218,7 +218,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
           </h2>
         </div>
         
-        <ul className="space-y-2 text-sm bg-black/20 backdrop-blur-md border border-white/5 p-3 rounded-xl shadow-inner">
+        <ul className="space-y-2 text-sm bg-black/25 border border-white/8 p-3 rounded-xl">
           {gameData.players.map((p: { id: string; name: string; color: string; type: string; armiesToPlace: number; cardsCount: number }, index: number) => {
             const isCurrent = index === gameData.currentPlayerIndex && phase !== 'SETUP';
             const territoryCount = gameData.territories.filter(t => t.ownerId === p.id).length;

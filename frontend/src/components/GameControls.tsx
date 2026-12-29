@@ -51,7 +51,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
   }
 
   const getTerritoryName = (id: string | null) => {
-    if (!id) return 'None';
+    if (!id) return '—';
     const t = gameData.territories.find((t: { id: string; ownerId: string | null; armies: number }) => t.id === id);
     return t ? t.name : id;
   };
@@ -73,7 +73,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
           <MousePointerClick size={18} /> Le tue Selezioni
         </h2>
         
-        <div className="space-y-3 bg-black/20 backdrop-blur-md border border-white/5 p-3 rounded-xl text-sm shadow-inner">
+        <div className="space-y-3 bg-black/25 border border-white/8 p-3 rounded-xl text-sm">
           <div className="flex flex-col gap-1">
             <span className="font-medium text-muted-foreground flex items-center gap-1">
               <MapPin size={14} /> Sorgente:
@@ -111,7 +111,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
           <Play size={18} /> Azioni
         </h2>
         
-        <div className="bg-black/20 backdrop-blur-md border border-white/5 p-4 rounded-xl flex-1 flex flex-col gap-4 shadow-inner">
+        <div className="bg-black/25 border border-white/8 p-4 rounded-xl flex-1 flex flex-col gap-4">
 
           {/* FASE SETUP MANUALE */}
           {phase === 'SETUP' && (() => {

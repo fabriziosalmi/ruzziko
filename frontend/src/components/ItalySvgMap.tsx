@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { TerritoryDTO as Territory } from '../../../shared/types';
 import { useGameStore } from '../store/useGameStore';
 
@@ -51,7 +50,7 @@ export const ItalySvgMap = ({ territories, onTerritoryClick, selectedTerritoryId
   
   const getOwnerColor = (ownerId: string | null) => {
     if (!ownerId) return '#e5e7eb';
-    const player = useGameStore.getState().gameData?.players.find((p: any) => p.id === ownerId);
+    const player = useGameStore.getState().gameData?.players.find(p => p.id === ownerId);
     return player && player.color ? player.color : '#ff00ff';
   };
 
