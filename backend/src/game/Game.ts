@@ -11,6 +11,7 @@ export type SetupSubPhase = 'CLAIM' | 'REINFORCE' | null;
 export interface GameSettings {
   randomSetup: boolean;
   turnTimerSeconds: number | null;
+  maxDefenderDice?: 2 | 3;
 }
 
 export interface GameLog {

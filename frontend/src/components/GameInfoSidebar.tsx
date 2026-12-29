@@ -102,6 +102,24 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
               ) : '-'}
             </span>
           </div>
+
+          {phase !== 'SETUP' && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] border-t pt-2">
+              <span className={`px-2 py-0.5 rounded font-mono ${gameData.settings?.maxDefenderDice === 2 ? 'bg-blue-500/15 text-blue-300' : 'bg-amber-500/15 text-amber-300'}`}>
+                {gameData.settings?.maxDefenderDice === 2 ? '3v2 Int.' : '3v3 ITA'}
+              </span>
+              {typeof gameData.deckCount === 'number' && (
+                <span className="px-2 py-0.5 rounded bg-muted/60 font-mono tabular-nums text-muted-foreground" title={`Mazzo: ${gameData.deckCount} • Scarti: ${gameData.discardCount ?? 0}`}>
+                  Mazzo {gameData.deckCount}
+                </span>
+              )}
+              {myPlayer && activePlayer?.id === myPlayer.id && (
+                <span className={`px-2 py-0.5 rounded font-semibold ${myPlayer.conqueredThisTurn ? 'bg-emerald-500/15 text-emerald-300' : 'bg-muted/60 text-muted-foreground'}`}>
+                  {myPlayer.conqueredThisTurn ? '✓ Carta turno' : 'Carta: da prendere'}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -217,11 +235,24 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
                 <span className={`truncate flex items-center gap-1 ${isCurrent ? 'font-bold' : ''}`}>
                   {p.name} {p.type === 'AI' && <Bot size={14} className="text-muted-foreground" />}
                 </span>
-                {phase !== 'SETUP' && (
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted/60 text-muted-foreground" title={`${territoryCount} territori`}>
-                    🏴{territoryCount}
-                  </span>
-                )}
+                {phase !== 'SETUP' && (() => {
+                  const baseReinf = Math.max(3, Math.floor(territoryCount / 3));
+                  const contBonus = gameData.continents.reduce((sum, c) => {
+                    const ts = gameData.territories.filter((t: any) => t.continentId === c.id);
+                    return ts.length > 0 && ts.every((t: any) => t.ownerId === p.id) ? sum + c.bonusArmies : sum;
+                  }, 0);
+                  const totalReinf = baseReinf + contBonus;
+                  return (
+                    <>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted/60 text-muted-foreground tabular-nums" title={`${territoryCount} territori`}>
+                        🏴{territoryCount}
+                      </span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary tabular-nums" title={`Prossimi rinforzi: +${totalReinf} (${baseReinf} terr. + ${contBonus} cont.)`}>
+                        +{totalReinf}
+                      </span>
+                    </>
+                  );
+                })()}
                 {p.cardsCount > 0 && (
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted/60 text-muted-foreground" title={`${p.cardsCount} carte`}>
                     🂠{p.cardsCount}

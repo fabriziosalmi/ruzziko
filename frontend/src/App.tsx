@@ -85,6 +85,7 @@ function App() {
   const activeGameId = routeRoomId ?? gameId;
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [randomSetup, setRandomSetup] = useState(true);
+  const [maxDefenderDice, setMaxDefenderDice] = useState<2 | 3>(3);
   const [pingMs, setPingMs] = useState<number | null>(null);
   
   const isAdmin = user?.role === 'ADMIN';
@@ -567,11 +568,27 @@ function App() {
                       />
                       Schieramento casuale (deselezionato = setup manuale "a giro")
                     </label>
+                    <div className="grid grid-cols-2 gap-1 p-1 bg-black/40 border border-white/10 rounded-lg mb-2">
+                      <button
+                        type="button"
+                        onClick={() => setMaxDefenderDice(3)}
+                        className={`py-1.5 text-[11px] font-bold rounded transition-colors ${maxDefenderDice === 3 ? 'bg-amber-600 text-white' : 'text-muted-foreground hover:text-white'}`}
+                      >
+                        RisiKo! ITA (3v3)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMaxDefenderDice(2)}
+                        className={`py-1.5 text-[11px] font-bold rounded transition-colors ${maxDefenderDice === 2 ? 'bg-blue-600 text-white' : 'text-muted-foreground hover:text-white'}`}
+                      >
+                        Risk Int. (3v2)
+                      </button>
+                    </div>
                     <div className="grid grid-cols-1 gap-2">
                       {MAP_REGISTRY.map(m => (
                         <button
                           key={m.id}
-                          onClick={() => { startGame(activeGameId, m.id, randomSetup); setIsAdminModalOpen(false); }}
+                          onClick={() => { startGame(activeGameId, m.id, randomSetup, 120, maxDefenderDice); setIsAdminModalOpen(false); }}
                           disabled={gameData.players.length < 2}
                           className={`w-full py-2.5 text-white rounded-md text-sm font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 ${m.className}`}
                         >

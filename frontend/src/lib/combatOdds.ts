@@ -74,7 +74,7 @@ const getSingleRollDist = (aDice: number, dDice: number): OutcomeDist => {
  * against a territory with `defenderArmies`. The attacker always leaves at
  * least 1 army behind, so available attackers = sourceArmies - 1.
  */
-export const calculateCombatOdds = (sourceArmies: number, defenderArmies: number): CombatOdds => {
+export const calculateCombatOdds = (sourceArmies: number, defenderArmies: number, maxDefenderDice: 2 | 3 = 3): CombatOdds => {
   const maxAttackers = Math.max(0, Math.floor(sourceArmies) - 1);
   const def = Math.max(0, Math.floor(defenderArmies));
 
@@ -100,7 +100,7 @@ export const calculateCombatOdds = (sourceArmies: number, defenderArmies: number
     if (hit) return hit;
 
     const aDice = Math.min(3, a);
-    const dDice = Math.min(3, d);
+    const dDice = Math.min(maxDefenderDice, d);
     const dist = getSingleRollDist(aDice, dDice);
 
     let winProbability = 0;
