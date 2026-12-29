@@ -3,6 +3,38 @@ import jwt from 'jsonwebtoken';
 
 const URL = process.env.BOT_SERVER_URL || 'http://127.0.0.1:3000';
 
+interface BotPlayer {
+  id: string;
+  name: string;
+  armiesToPlace: number;
+}
+
+interface BotTerritory {
+  id: string;
+  ownerId: string | null;
+  armies: number;
+  connections: string[];
+}
+
+interface BotGameState {
+  phase: string;
+  paused?: boolean;
+  players: BotPlayer[];
+  territories: BotTerritory[];
+  currentPlayerIndex: number;
+  settings?: {
+    maxDefenderDice?: 2 | 3;
+  };
+  pendingAttack: {
+    defenderId: string | null;
+    targetTerritoryId: string;
+  } | null;
+  pendingMove: {
+    sourceTerritoryId: string;
+    maxArmies: number;
+  } | null;
+}
+
 const signBotToken = (botName: string): string => {
   const envSecret = process.env.JWT_SECRET;
   if (!envSecret && process.env.NODE_ENV === 'production') {
@@ -20,6 +52,7 @@ export class BotClient {
   private socket: Socket;
   private gameId: string;
   private botName: string;
+  private pendingTimer: NodeJS.Timeout | null = null;
 
   constructor(gameId: string, botName: string) {
     this.gameId = gameId;
@@ -42,39 +75,57 @@ export class BotClient {
       console.error(`[BOT ${this.botName}] Connection error:`, err.message);
     });
 
-    this.socket.on('game_state', (gameData: any) => {
+    this.socket.on('game_state', (gameData: BotGameState) => {
       this.handleGameState(gameData);
     });
 
     this.socket.on('disconnect', () => {
+      if (this.pendingTimer) {
+        clearTimeout(this.pendingTimer);
+        this.pendingTimer = null;
+      }
       console.log(`[BOT] Disconnected: ${this.botName}`);
     });
   }
 
-  private handleGameState(gameData: any) {
+  private schedule(delayMs: number, fn: () => void) {
+    if (this.pendingTimer) clearTimeout(this.pendingTimer);
+    this.pendingTimer = setTimeout(() => {
+      this.pendingTimer = null;
+      if (this.socket.connected) fn();
+    }, delayMs);
+  }
+
+  private handleGameState(gameData: BotGameState) {
     if (gameData.phase === 'FINISHED') {
       this.socket.disconnect();
       return;
     }
 
     if (gameData.paused) {
+      if (this.pendingTimer) {
+        clearTimeout(this.pendingTimer);
+        this.pendingTimer = null;
+      }
       return;
     }
 
+    const territoryById = new Map(gameData.territories.map(t => [t.id, t]));
+
     if (gameData.phase === 'DEFEND' && gameData.pendingAttack) {
-      const me = gameData.players.find((p: any) => p.name === this.botName);
+      const me = gameData.players.find(p => p.name === this.botName);
       if (me && gameData.pendingAttack.defenderId === me.id) {
-        const targetTerritory = gameData.territories.find((t: any) => t.id === gameData.pendingAttack.targetTerritoryId);
+        const targetTerritory = territoryById.get(gameData.pendingAttack.targetTerritoryId);
         if (!targetTerritory) return;
         const maxDefCap = gameData.settings?.maxDefenderDice === 2 ? 2 : 3;
         const maxDice = Math.min(maxDefCap, targetTerritory.armies);
 
-        setTimeout(() => {
+        this.schedule(1500, () => {
           this.socket.emit('defend', {
             gameId: this.gameId,
             diceCount: maxDice
           });
-        }, 1500);
+        });
       }
       return;
     }
@@ -88,110 +139,105 @@ export class BotClient {
 
     if (gameData.phase === 'DRAFT') {
       if (activePlayer.armiesToPlace > 0) {
-        // Heuristic: reinforce front-line territory (highest enemy-neighbor count) first.
-        const myTerritories = gameData.territories.filter((t: any) => t.ownerId === meId);
+        const myTerritories = gameData.territories.filter(t => t.ownerId === meId);
         if (myTerritories.length > 0) {
           const ranked = myTerritories
-            .map((t: any) => {
-              const enemyAdj = t.connections.filter((cid: string) => {
-                const n = gameData.territories.find((x: any) => x.id === cid);
+            .map(t => {
+              const enemyAdj = t.connections.filter(cid => {
+                const n = territoryById.get(cid);
                 return n && n.ownerId !== meId;
               }).length;
               return { t, enemyAdj };
             })
-            .sort((a: any, b: any) => b.enemyAdj - a.enemyAdj || a.t.armies - b.t.armies);
-          const target = ranked[0].t;
-          setTimeout(() => {
+            .sort((a, b) => b.enemyAdj - a.enemyAdj || a.t.armies - b.t.armies);
+          const target = ranked[0]!.t;
+          this.schedule(600, () => {
             this.socket.emit('draft', { gameId: this.gameId, territoryId: target.id, armies: 1 });
-          }, 600);
+          });
         }
       } else {
-        setTimeout(() => {
+        this.schedule(800, () => {
           this.socket.emit('next_phase', { gameId: this.gameId });
-        }, 800);
+        });
       }
       return;
     }
 
     if (gameData.phase === 'ATTACK') {
-      // Heuristic: pick the most favorable attack (max army diff, source > target).
-      const candidates: Array<{ src: any; tgt: any; diff: number }> = [];
-      const myTerritories = gameData.territories.filter((t: any) => t.ownerId === meId && t.armies > 1);
+      const candidates: Array<{ src: BotTerritory; tgt: BotTerritory; diff: number }> = [];
+      const myTerritories = gameData.territories.filter(t => t.ownerId === meId && t.armies > 1);
 
       for (const source of myTerritories) {
         for (const cid of source.connections) {
-          const tgt = gameData.territories.find((x: any) => x.id === cid);
+          const tgt = territoryById.get(cid);
           if (tgt && tgt.ownerId !== meId) {
-            const diff = source.armies - tgt.armies;
-            candidates.push({ src: source, tgt, diff });
+            candidates.push({ src: source, tgt, diff: source.armies - tgt.armies });
           }
         }
       }
       candidates.sort((a, b) => b.diff - a.diff);
 
       const best = candidates[0];
-      // Only attack if reasonably favorable; avoid suicide attacks.
       if (best && best.diff >= 1) {
         const diceCount = Math.min(3, best.src.armies - 1);
-        setTimeout(() => {
+        this.schedule(1200, () => {
           this.socket.emit('attack', { gameId: this.gameId, sourceId: best.src.id, targetId: best.tgt.id, diceCount });
-        }, 1200);
+        });
         return;
       }
 
-      // No favorable attack: end attack phase
-      setTimeout(() => {
+      this.schedule(1000, () => {
         this.socket.emit('next_phase', { gameId: this.gameId });
-      }, 1000);
+      });
       return;
     }
 
     if (gameData.phase === 'POST_CONQUEST') {
-      if (gameData.pendingMove && gameData.pendingMove.sourceTerritoryId) {
-        setTimeout(() => {
-          this.socket.emit('move_after_conquest', { 
-            gameId: this.gameId, 
-            armies: gameData.pendingMove.maxArmies || 1 
+      const pendingMove = gameData.pendingMove;
+      if (pendingMove && pendingMove.sourceTerritoryId) {
+        this.schedule(1000, () => {
+          this.socket.emit('move_after_conquest', {
+            gameId: this.gameId,
+            armies: pendingMove.maxArmies || 1
           });
-        }, 1000);
+        });
       }
       return;
     }
 
     if (gameData.phase === 'FORTIFY') {
-      // Move armies from an interior territory (no enemy neighbors) to an adjacent frontline territory
-      const myTerritories = gameData.territories.filter((t: any) => t.ownerId === meId);
-      const isFrontline = (t: any) =>
-        t.connections.some((cid: string) => {
-          const n = gameData.territories.find((x: any) => x.id === cid);
+      const myTerritories = gameData.territories.filter(t => t.ownerId === meId);
+      const isFrontline = (t: BotTerritory) =>
+        t.connections.some(cid => {
+          const n = territoryById.get(cid);
           return n && n.ownerId !== meId;
         });
 
       const interiorSources = myTerritories
-        .filter((t: any) => t.armies > 1 && !isFrontline(t))
-        .sort((a: any, b: any) => b.armies - a.armies);
+        .filter(t => t.armies > 1 && !isFrontline(t))
+        .sort((a, b) => b.armies - a.armies);
 
       for (const src of interiorSources) {
         const frontlineNeighbor = src.connections
-          .map((cid: string) => gameData.territories.find((x: any) => x.id === cid))
-          .find((n: any) => n && n.ownerId === meId && isFrontline(n));
+          .map(cid => territoryById.get(cid))
+          .find((n): n is BotTerritory => Boolean(n && n.ownerId === meId && isFrontline(n)));
         if (frontlineNeighbor) {
           const moveAmount = src.armies - 1;
-          setTimeout(() => {
+          this.schedule(900, () => {
             this.socket.emit('fortify', {
               gameId: this.gameId,
               sourceId: src.id,
               targetId: frontlineNeighbor.id,
               armies: moveAmount,
             });
-          }, 900);
+          });
           return;
         }
       }
 
-      setTimeout(() => {
+      this.schedule(1000, () => {
         this.socket.emit('next_phase', { gameId: this.gameId });
-      }, 1000);
+      });
     }
   }
 }

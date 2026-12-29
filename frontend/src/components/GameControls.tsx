@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { Target, MapPin, X, Plus, Swords, ArrowRight, MousePointerClick, ShieldAlert, SkipForward, Play, ChevronRight, ChevronLeft, Zap } from 'lucide-react';
@@ -311,7 +310,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                     <p className="text-sm font-black mb-3 text-center text-destructive">Difenditi!</p>
                     <div className="flex gap-2">
                     {(() => {
-                      const defTerritory = gameData.territories.find((t: any) => t.id === gameData.pendingAttack?.targetTerritoryId);
+                      const defTerritory = gameData.territories.find(t => t.id === gameData.pendingAttack?.targetTerritoryId);
                       const maxDefCap = gameData.settings?.maxDefenderDice === 2 ? 2 : 3;
                       const maxDefDice = Math.min(maxDefCap, defTerritory?.armies ?? 1);
                       return Array.from({ length: maxDefDice }, (_, i) => i + 1).map(dice => (
@@ -391,7 +390,7 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
             <h3 className="font-black text-3xl text-primary mb-4 uppercase tracking-widest">Partita Terminata!</h3>
             <p className="text-muted-foreground mb-6">Il dominatore del mondo è:</p>
             <div className="text-2xl font-bold bg-primary text-primary-foreground px-6 py-4 rounded-xl shadow-inner mb-6">
-              {gameData.players.find((p: any) => p.id === gameData.winnerId)?.name || 'Sconosciuto'}
+              {gameData.players.find(p => p.id === gameData.winnerId)?.name || 'Sconosciuto'}
             </div>
             <button 
               onClick={() => window.location.reload()} 
