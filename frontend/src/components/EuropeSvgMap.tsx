@@ -125,7 +125,7 @@ export const EuropeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryI
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto rounded-2xl bg-[#0b1626]/70 border border-white/10 p-4 relative shadow-2xl">
+    <div className="w-full max-w-5xl mx-auto rounded-2xl map-frame p-4 relative shadow-2xl">
       <svg viewBox="143.85 -2.5 672.3 529" className="w-full max-h-[80vh] h-auto">
         {/* Rotte navali (dietro ai territori) */}
         <g id="sea-routes">
