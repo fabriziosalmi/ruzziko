@@ -467,6 +467,30 @@ export const setupSockets = (io: Server) => {
       broadcastGame(gameId, game);
     });
 
+    socket.on('grant_time', ({ gameId: rawId }: { gameId: string }) => {
+      const gameId = normalizeGameId(rawId);
+      if (!gameId) return;
+      const game = games[gameId];
+      if (!game || game.paused || game.phase === 'FINISHED' || game.phase === 'SETUP') return;
+      if (!game.settings.turnTimerSeconds) return;
+      const isParticipant = game.players.some(p => p.id === auth.username);
+      if (!isParticipant && auth.role !== 'ADMIN') return;
+      const active = game.players[game.currentPlayerIndex];
+      if (!active || active.id === auth.username) return;
+
+      const EXTRA_MS = 60_000;
+      const maxTurnStartedAt = Date.now();
+      game.turnStartedAt = Math.min(maxTurnStartedAt, (game.turnStartedAt || Date.now()) + EXTRA_MS);
+      const remainingMs = Math.max(EXTRA_MS, game.settings.turnTimerSeconds * 1000 - (Date.now() - game.turnStartedAt));
+
+      const existing = pendingTurnTimeouts[gameId];
+      if (existing) clearTimeout(existing);
+      pendingTurnTimeouts[gameId] = setTimeout(() => autoSkip(gameId), remainingMs);
+
+      game.addLog(`${auth.username} concede +60s a ${active.name}.`);
+      broadcastGame(gameId, game);
+    });
+
     socket.on('toggle_pause', ({ gameId: rawId }: { gameId: string }) => {
       const gameId = normalizeGameId(rawId);
       if (!gameId) return;
