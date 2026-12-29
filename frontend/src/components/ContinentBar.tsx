@@ -26,7 +26,8 @@ export const ContinentBar = () => {
     const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
     const top = sorted[0];
     const fullyOwned = top && top[1] === total;
-    return { c, total, top, fullyOwned, territories };
+    const oneAway = Boolean(top && total >= 2 && top[1] === total - 1);
+    return { c, total, top, fullyOwned, oneAway, territories };
   });
 
   return (
@@ -35,7 +36,7 @@ export const ContinentBar = () => {
         <MapIcon size={12} /> Continenti
       </h3>
       <ul className="space-y-1.5">
-        {rows.map(({ c, total, top, fullyOwned, territories }) => {
+        {rows.map(({ c, total, top, fullyOwned, oneAway, territories }) => {
           const owner = top ? playersById.get(top[0]) : null;
           const pct = top ? Math.round((top[1] / total) * 100) : 0;
           const isExpanded = expandedId === c.id;
@@ -57,6 +58,11 @@ export const ContinentBar = () => {
                 <div className="relative flex items-center gap-2">
                   <span className="font-bold flex-1 truncate">{c.name}</span>
                   {fullyOwned && <Crown size={12} className="text-amber-400 shrink-0" />}
+                  {!fullyOwned && oneAway && (
+                    <span className="text-[9px] font-black uppercase px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0" title="A 1 territorio dal bonus">
+                      ⚠ -1
+                    </span>
+                  )}
                   <span className="font-mono tabular-nums opacity-70">+{c.bonusArmies}</span>
                   {isExpanded ? <ChevronUp size={12} className="opacity-50" /> : <ChevronDown size={12} className="opacity-50" />}
                 </div>

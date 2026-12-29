@@ -63,6 +63,8 @@ export const sanitizeGameForPlayer = (game: Game, viewerUsername: string | null)
   mapId: game.mapId,
   logs: game.logs,
   settings: game.settings,
+  deckCount: game.deck.length,
+  discardCount: game.discard.length,
   pendingAttack: game.pendingAttack
     ? {
         ...game.pendingAttack,
@@ -160,7 +162,8 @@ export const setupSockets = (io: Server) => {
     const source = game.territories.find(t => t.id === sourceTerritoryId);
     if (!target || !source) return;
 
-    const maxDice = Math.min(3, target.armies);
+    const maxDefCap = game.settings.maxDefenderDice === 2 ? 2 : 3;
+    const maxDice = Math.min(maxDefCap, target.armies);
     const requestedDice = Math.max(1, Math.min(3, Number(diceCount) || 1));
     const actualDice = Math.min(requestedDice, maxDice);
     if (actualDice < 1) return;
@@ -397,7 +400,8 @@ export const setupSockets = (io: Server) => {
       try {
         // Default a 2-minute turn timer so a single AFK player can't deadlock
         // the game. Admins can still pass `turnTimerSeconds: null` to disable.
-        const safeSettings = { randomSetup: true, turnTimerSeconds: 120, ...(settings || {}) };
+        const safeSettings = { randomSetup: true, turnTimerSeconds: 120, maxDefenderDice: 3, ...(settings || {}) };
+        safeSettings.maxDefenderDice = safeSettings.maxDefenderDice === 2 ? 2 : 3;
         game.start((mapId as any) || 'world', safeSettings);
         game.addLog(`La partita è iniziata (Mappa: ${mapId || 'world'})! Che vinca il migliore.`);
         broadcastGame(gameId, game);
@@ -682,9 +686,10 @@ export const setupSockets = (io: Server) => {
       let lastAttackerDiceCount = 1;
       const defenderOwnerId = target.ownerId;
 
+      const maxDefCap = game.settings.maxDefenderDice === 2 ? 2 : 3;
       while (source.armies > floor && target.armies > 0 && rounds < 200) {
         const aDiceCount = Math.min(3, source.armies - floor);
-        const dDiceCount = Math.min(3, target.armies);
+        const dDiceCount = Math.min(maxDefCap, target.armies);
         if (aDiceCount < 1 || dDiceCount < 1) break;
         const aDice = rollDice(aDiceCount);
         const dDice = rollDice(dDiceCount);

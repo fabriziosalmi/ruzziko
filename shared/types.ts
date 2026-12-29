@@ -87,7 +87,10 @@ export interface GameStateDTO {
   settings: {
     randomSetup: boolean;
     turnTimerSeconds: number | null;
+    maxDefenderDice?: 2 | 3;
   };
+  deckCount?: number;
+  discardCount?: number;
   pendingAttack: PendingAttackDTO | null;
   pendingMove: PendingMoveDTO | null;
   turnStartedAt: number;

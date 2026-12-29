@@ -36,7 +36,7 @@ interface GameState {
   clearCombatResult: () => void;
 
   // Game Actions
-  startGame: (gameId: string, mapId?: string, randomSetup?: boolean, turnTimerSeconds?: number | null) => void;
+  startGame: (gameId: string, mapId?: string, randomSetup?: boolean, turnTimerSeconds?: number | null, maxDefenderDice?: 2 | 3) => void;
   nextPhase: (gameId: string) => void;
   draftArmies: (gameId: string, territoryId: string, armies: number) => void;
   declareAttack: (gameId: string, sourceId: string, targetId: string, diceCount: number) => void;
@@ -162,10 +162,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ selectedTerritoryId: null, targetTerritoryId: null });
   },
 
-  startGame: (gameId, mapId = 'italy', randomSetup = false, turnTimerSeconds = null) => {
+  startGame: (gameId, mapId = 'italy', randomSetup = false, turnTimerSeconds = null, maxDefenderDice = 3) => {
     const { socket } = get();
     if (socket) {
-      socket.emit('start_game', { gameId, mapId, settings: { randomSetup, turnTimerSeconds } });
+      socket.emit('start_game', { gameId, mapId, settings: { randomSetup, turnTimerSeconds, maxDefenderDice } });
     }
   },
 

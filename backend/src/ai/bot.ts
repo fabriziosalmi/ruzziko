@@ -66,7 +66,8 @@ export class BotClient {
       if (me && gameData.pendingAttack.defenderId === me.id) {
         const targetTerritory = gameData.territories.find((t: any) => t.id === gameData.pendingAttack.targetTerritoryId);
         if (!targetTerritory) return;
-        const maxDice = Math.min(3, targetTerritory.armies);
+        const maxDefCap = gameData.settings?.maxDefenderDice === 2 ? 2 : 3;
+        const maxDice = Math.min(maxDefCap, targetTerritory.armies);
 
         setTimeout(() => {
           this.socket.emit('defend', {
@@ -158,6 +159,36 @@ export class BotClient {
     }
 
     if (gameData.phase === 'FORTIFY') {
+      // Move armies from an interior territory (no enemy neighbors) to an adjacent frontline territory
+      const myTerritories = gameData.territories.filter((t: any) => t.ownerId === meId);
+      const isFrontline = (t: any) =>
+        t.connections.some((cid: string) => {
+          const n = gameData.territories.find((x: any) => x.id === cid);
+          return n && n.ownerId !== meId;
+        });
+
+      const interiorSources = myTerritories
+        .filter((t: any) => t.armies > 1 && !isFrontline(t))
+        .sort((a: any, b: any) => b.armies - a.armies);
+
+      for (const src of interiorSources) {
+        const frontlineNeighbor = src.connections
+          .map((cid: string) => gameData.territories.find((x: any) => x.id === cid))
+          .find((n: any) => n && n.ownerId === meId && isFrontline(n));
+        if (frontlineNeighbor) {
+          const moveAmount = src.armies - 1;
+          setTimeout(() => {
+            this.socket.emit('fortify', {
+              gameId: this.gameId,
+              sourceId: src.id,
+              targetId: frontlineNeighbor.id,
+              armies: moveAmount,
+            });
+          }, 900);
+          return;
+        }
+      }
+
       setTimeout(() => {
         this.socket.emit('next_phase', { gameId: this.gameId });
       }, 1000);

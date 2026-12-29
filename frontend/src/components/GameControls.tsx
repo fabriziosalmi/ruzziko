@@ -221,7 +221,8 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
               sourceT.connections.includes(targetT.id) &&
               sourceArmies > 1
             );
-            const odds = validPair ? calculateCombatOdds(sourceArmies, targetT!.armies) : null;
+            const maxDefCap: 2 | 3 = gameData.settings?.maxDefenderDice === 2 ? 2 : 3;
+            const odds = validPair ? calculateCombatOdds(sourceArmies, targetT!.armies, maxDefCap) : null;
             const winPct = odds ? Math.round(odds.winProbability * 100) : 0;
             return (
             <div className="space-y-3 flex-1 flex flex-col">
@@ -311,7 +312,8 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                     <div className="flex gap-2">
                     {(() => {
                       const defTerritory = gameData.territories.find((t: any) => t.id === gameData.pendingAttack?.targetTerritoryId);
-                      const maxDefDice = Math.min(3, defTerritory?.armies ?? 1);
+                      const maxDefCap = gameData.settings?.maxDefenderDice === 2 ? 2 : 3;
+                      const maxDefDice = Math.min(maxDefCap, defTerritory?.armies ?? 1);
                       return Array.from({ length: maxDefDice }, (_, i) => i + 1).map(dice => (
                         <button 
                           key={dice}
