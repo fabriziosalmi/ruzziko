@@ -23,7 +23,7 @@ export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
 
   return (
     <div className="w-full max-w-5xl mx-auto rounded-3xl bg-black/20 backdrop-blur-sm border border-white/10 p-6 relative shadow-[0_0_50px_rgba(0,0,0,0.5)]">
-      <svg viewBox={viewBox} className="w-full h-auto" style={{ filter: 'drop-shadow(0px 20px 20px rgba(0,0,0,0.6))' }}>
+      <svg viewBox={viewBox} className="w-full max-h-[80vh] h-auto">
         <g>
           {ROME_SHAPES.map(shape => {
             const t = territoriesById.get(shape.id);
@@ -44,7 +44,7 @@ export const RomeSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId 
                   fill={getOwnerColor(ownerId)}
                   stroke={stroke}
                   strokeWidth={strokeW}
-                  className={`transition-all duration-300 ${isConnected ? 'brightness-110 drop-shadow-lg' : 'hover:brightness-110'}`}
+                  className={`transition-opacity duration-150 ${isConnected ? 'opacity-100' : 'opacity-90 hover:opacity-100'}`}
                 />
                 <title>{shape.id} — {shape.name}{ownerId ? ` (${ownerId})` : ''}</title>
                 <circle

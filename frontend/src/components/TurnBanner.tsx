@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
+import { audioManager } from '../lib/audio';
 import { Swords, Plus, ArrowRight, ShieldAlert, Hourglass, MoveRight } from 'lucide-react';
 
 const PHASE_VERB: Record<string, { verb: string; icon: any; tone: string }> = {
@@ -17,29 +18,45 @@ const PHASE_VERB: Record<string, { verb: string; icon: any; tone: string }> = {
  * which phase we're in. Shows a live countdown if `turnTimerSeconds` is set.
  */
 export const TurnBanner = () => {
-  const { gameData, user } = useGameStore();
+  const gameData = useGameStore(s => s.gameData);
+  const username = useGameStore(s => s.user?.username);
   const [now, setNow] = useState(() => Date.now());
+  const prevSpotlightRef = useRef<boolean>(false);
+  const prevPhaseRef = useRef<string | null>(null);
+
+  const active = gameData?.players[gameData.currentPlayerIndex];
+  const isMyTurn = Boolean(active && active.id === username);
+  const isMeDefender = gameData?.pendingAttack?.defenderId === username;
+  const spotlightIsMe = gameData?.phase === 'DEFEND' ? isMeDefender : isMyTurn;
 
   // Tick once per second only when the banner needs a countdown.
   useEffect(() => {
-    if (!gameData?.settings.turnTimerSeconds) return;
+    if (!gameData?.settings.turnTimerSeconds || gameData.paused) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [gameData?.settings.turnTimerSeconds]);
+  }, [gameData?.settings.turnTimerSeconds, gameData?.paused]);
+
+  // Play audio cues on turn start / victory transitions.
+  useEffect(() => {
+    const phase = gameData?.phase ?? null;
+    if (phase === 'FINISHED' && prevPhaseRef.current && prevPhaseRef.current !== 'FINISHED') {
+      audioManager.playVictory();
+    } else if (phase && phase !== 'SETUP' && phase !== 'FINISHED' && spotlightIsMe && !prevSpotlightRef.current) {
+      audioManager.playTurnStart();
+    }
+    prevSpotlightRef.current = spotlightIsMe;
+    prevPhaseRef.current = phase;
+  }, [gameData?.phase, spotlightIsMe]);
 
   if (!gameData) return null;
   if (gameData.phase === 'FINISHED') return null;
 
-  const active = gameData.players[gameData.currentPlayerIndex];
   if (!active) return null;
-  const isMyTurn = active.id === user?.username;
-  const isMeDefender = gameData.pendingAttack?.defenderId === user?.username;
 
   // During DEFEND, the spotlight should be on the defender, not the attacker.
   const spotlightPlayer = gameData.phase === 'DEFEND'
     ? gameData.players.find(p => p.id === gameData.pendingAttack?.defenderId) ?? active
     : active;
-  const spotlightIsMe = gameData.phase === 'DEFEND' ? isMeDefender : isMyTurn;
 
   const phaseInfo = PHASE_VERB[gameData.phase] ?? PHASE_VERB.SETUP!;
   const Icon = phaseInfo.icon;

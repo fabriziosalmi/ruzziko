@@ -20,10 +20,32 @@ import { LobbyView } from './components/LobbyView';
 import { GameControls } from './components/GameControls';
 import { GameInfoSidebar } from './components/GameInfoSidebar';
 import { DiceArena } from './components/DiceArena';
-import { Shield, Settings, X, Plus, LogOut, Play, Pause, Mic, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
+import { MapViewport } from './components/MapViewport';
+import { audioManager } from './lib/audio';
+import { Shield, Settings, X, Plus, LogOut, Play, Pause, Mic, Volume2, VolumeX, Wifi, Activity, User, Zap, Signal } from 'lucide-react';
+
+const MAP_REGISTRY = [
+  { id: 'italy', label: 'Italia', className: 'bg-green-600 hover:bg-green-700' },
+  { id: 'europe', label: 'Europa', className: 'bg-blue-600 hover:bg-blue-700' },
+  { id: 'world', label: 'Mondo', className: 'bg-purple-600 hover:bg-purple-700' },
+  { id: 'rome', label: 'Roma — 57 quartieri', className: 'bg-amber-600 hover:bg-amber-700' },
+] as const;
 
 function App() {
-  const { token, user, setToken, logout, connectSocket, disconnectSocket, connected, gameData, selectTerritory, selectedTerritoryId, togglePause } = useGameStore();
+  const token = useGameStore(s => s.token);
+  const user = useGameStore(s => s.user);
+  const setToken = useGameStore(s => s.setToken);
+  const logout = useGameStore(s => s.logout);
+  const connectSocket = useGameStore(s => s.connectSocket);
+  const disconnectSocket = useGameStore(s => s.disconnectSocket);
+  const connected = useGameStore(s => s.connected);
+  const socket = useGameStore(s => s.socket);
+  const gameData = useGameStore(s => s.gameData);
+  const selectTerritory = useGameStore(s => s.selectTerritory);
+  const selectedTerritoryId = useGameStore(s => s.selectedTerritoryId);
+  const togglePause = useGameStore(s => s.togglePause);
+  const startGame = useGameStore(s => s.startGame);
+  const [audioEnabled, setAudioEnabled] = useState(() => audioManager.isEnabled());
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -73,19 +95,20 @@ function App() {
     navigate('/');
   };
 
-  // Ping measurement via socket roundtrip
+  // Ping measurement tied to socket connection and hidden-tab visibility
   useEffect(() => {
-    const interval = setInterval(() => {
-      const s = useGameStore.getState().socket;
-      if (s?.connected) {
-        const start = Date.now();
-        s.volatile.emit('ping_check', {}, () => {
-          setPingMs(Date.now() - start);
-        });
-      }
-    }, 5000);
+    if (!connected || !socket) return;
+    const measure = () => {
+      if (document.visibilityState === 'hidden' || !socket.connected) return;
+      const start = Date.now();
+      socket.volatile.emit('ping_check', {}, () => {
+        setPingMs(Date.now() - start);
+      });
+    };
+    measure();
+    const interval = setInterval(measure, 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [connected, socket]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,6 +219,18 @@ function App() {
               {pingMs}ms
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => setAudioEnabled(audioManager.toggle())}
+            className={`p-2 border rounded-lg transition-all ${
+              audioEnabled
+                ? 'border-border/40 bg-white/5 text-foreground hover:bg-white/10'
+                : 'border-border/40 bg-white/5 text-muted-foreground hover:text-foreground'
+            }`}
+            title={audioEnabled ? 'Disattiva audio' : 'Attiva audio'}
+          >
+            {audioEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          </button>
           <QuickHelp />
           {connected && gameData?.voiceUrl && /^https:\/\//i.test(gameData.voiceUrl) && (
             <a
@@ -310,6 +345,7 @@ function App() {
               {gameData && (gameData.phase === 'SETUP' && !gameData.setupSubPhase) ? (
                 <LobbyView gameId={activeGameId} />
               ) : gameData?.territories && gameData.territories.length > 0 ? (
+                <MapViewport>
                 <Suspense fallback={
                   <div className="flex flex-col items-center gap-3 text-muted-foreground">
                     <div className="w-10 h-10 border-4 border-muted border-t-primary rounded-full animate-spin" />
@@ -348,6 +384,7 @@ function App() {
                   />
                 )}
                 </Suspense>
+                </MapViewport>
               ) : (
                 <div className="flex-1 flex items-center justify-center border-2 border-dashed rounded-lg w-full max-w-3xl">
                   <span className="text-muted-foreground font-semibold animate-pulse">In attesa dei dati della mappa...</span>
@@ -444,10 +481,7 @@ function App() {
                   <div className="space-y-3">
                     <h3 className="text-sm font-bold uppercase text-muted-foreground">Bot e Giocatori</h3>
                     <button 
-                      onClick={() => {
-                        const { socket } = useGameStore.getState();
-                        if (socket) socket.emit('add_bot', { gameId: activeGameId });
-                      }}
+                      onClick={() => socket?.emit('add_bot', { gameId: activeGameId })}
                       disabled={gameData.players.length >= 8}
                       className="w-full bg-secondary text-secondary-foreground px-4 py-2.5 rounded-md font-semibold hover:bg-secondary/80 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                     >
@@ -466,34 +500,16 @@ function App() {
                       Schieramento casuale (deselezionato = setup manuale "a giro")
                     </label>
                     <div className="grid grid-cols-1 gap-2">
-                      <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(activeGameId, 'italy', randomSetup); setIsAdminModalOpen(false); }}
-                        disabled={gameData.players.length < 2}
-                        className="w-full py-2.5 bg-green-600 text-white rounded-md text-sm font-bold hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                      >
-                        <Play size={16} /> Avvia Partita (Italia)
-                      </button>
-                      <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(activeGameId, 'europe', randomSetup); setIsAdminModalOpen(false); }}
-                        disabled={gameData.players.length < 2}
-                        className="w-full py-2.5 bg-blue-600 text-white rounded-md text-sm font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                      >
-                        <Play size={16} /> Avvia Partita (Europa)
-                      </button>
-                      <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(activeGameId, 'world', randomSetup); setIsAdminModalOpen(false); }}
-                        disabled={gameData.players.length < 2}
-                        className="w-full py-2.5 bg-purple-600 text-white rounded-md text-sm font-bold hover:bg-purple-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                      >
-                        <Play size={16} /> Avvia Partita (Mondo)
-                      </button>
-                      <button
-                        onClick={() => { const { startGame } = useGameStore.getState(); if (startGame) startGame(activeGameId, 'rome', randomSetup); setIsAdminModalOpen(false); }}
-                        disabled={gameData.players.length < 2}
-                        className="w-full py-2.5 bg-amber-600 text-white rounded-md text-sm font-bold hover:bg-amber-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                      >
-                        <Play size={16} /> Avvia Partita (Roma — 57 quartieri)
-                      </button>
+                      {MAP_REGISTRY.map(m => (
+                        <button
+                          key={m.id}
+                          onClick={() => { startGame(activeGameId, m.id, randomSetup); setIsAdminModalOpen(false); }}
+                          disabled={gameData.players.length < 2}
+                          className={`w-full py-2.5 text-white rounded-md text-sm font-bold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 ${m.className}`}
+                        >
+                          <Play size={16} /> Avvia Partita ({m.label})
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </>
