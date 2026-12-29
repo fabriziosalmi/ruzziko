@@ -274,11 +274,12 @@ export const setupSockets = (io: Server) => {
     game.addLog(`${player.name} ha esaurito il tempo, fase saltata.`);
     if (game.phase === 'DRAFT') {
       // Auto-place remaining armies on the territory with most enemy neighbors
+      const territoryById = new Map(game.territories.map(t => [t.id, t]));
       while (player.armiesToPlace > 0) {
         const owned = game.territories.filter(t => t.ownerId === player.id);
         if (owned.length === 0) break;
         const ranked = owned
-          .map(t => ({ t, enemyAdj: t.connections.filter(cid => game.territories.find(x => x.id === cid)?.ownerId !== player.id).length }))
+          .map(t => ({ t, enemyAdj: t.connections.filter(cid => territoryById.get(cid)?.ownerId !== player.id).length }))
           .sort((a, b) => b.enemyAdj - a.enemyAdj);
         ranked[0]!.t.armies += 1;
         player.armiesToPlace -= 1;

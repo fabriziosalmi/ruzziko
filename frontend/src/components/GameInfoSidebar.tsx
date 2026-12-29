@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { CardsPanel } from './CardsPanel';
 import { ContinentBar } from './ContinentBar';
@@ -11,6 +11,30 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [objectivePinned, setObjectivePinned] = useState(false);
   const [objectiveHover, setObjectiveHover] = useState(false);
+
+  const territories = gameData?.territories;
+  const continents = gameData?.continents;
+
+  const { ownedCountByPlayer, continentBonusByPlayer, territoriesByContinent } = useMemo(() => {
+    const owned = new Map<string, number>();
+    const byCont = new Map<string, NonNullable<typeof territories>>();
+    for (const t of territories ?? []) {
+      if (t.ownerId) owned.set(t.ownerId, (owned.get(t.ownerId) ?? 0) + 1);
+      const bucket = byCont.get(t.continentId);
+      if (bucket) bucket.push(t);
+      else byCont.set(t.continentId, [t]);
+    }
+    const contBonus = new Map<string, number>();
+    for (const c of continents ?? []) {
+      const ts = byCont.get(c.id);
+      if (!ts || ts.length === 0) continue;
+      const firstOwner = ts[0]!.ownerId;
+      if (firstOwner && ts.every(t => t.ownerId === firstOwner)) {
+        contBonus.set(firstOwner, (contBonus.get(firstOwner) ?? 0) + c.bonusArmies);
+      }
+    }
+    return { ownedCountByPlayer: owned, continentBonusByPlayer: contBonus, territoriesByContinent: byCont };
+  }, [territories, continents]);
 
   if (!gameData) return null;
 
@@ -124,20 +148,20 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
         let progressPct = 0;
 
         if (obj.type === 'TERRITORIES' && obj.targetCount) {
-          const owned = gameData.territories.filter(t => t.ownerId === myPlayer.id).length;
+          const owned = ownedCountByPlayer.get(myPlayer.id) ?? 0;
           progressPct = Math.min(100, Math.round((owned / obj.targetCount) * 100));
           progressLabel = `${owned} / ${obj.targetCount} territori`;
         } else if (obj.type === 'CONTINENTS' && obj.targetContinents && obj.targetContinents.length > 0) {
           const completed = obj.targetContinents.filter(contId => {
-            const ts = gameData.territories.filter(t => t.continentId === contId);
-            return ts.length > 0 && ts.every(t => t.ownerId === myPlayer.id);
+            const ts = territoriesByContinent.get(contId);
+            return Boolean(ts && ts.length > 0 && ts.every(t => t.ownerId === myPlayer.id));
           }).length;
           progressPct = Math.min(100, Math.round((completed / obj.targetContinents.length) * 100));
           progressLabel = `${completed} / ${obj.targetContinents.length} continenti`;
         } else if (obj.type === 'ELIMINATE_COLOR' && obj.targetColor) {
           const targetP = gameData.players.find(p => p.color === obj.targetColor);
           if (targetP) {
-            const left = gameData.territories.filter(t => t.ownerId === targetP.id).length;
+            const left = ownedCountByPlayer.get(targetP.id) ?? 0;
             progressLabel = left === 0 ? 'Eliminato' : `${left} territori rimasti`;
             progressPct = left === 0 ? 100 : 0;
           }
@@ -221,7 +245,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
         <ul className="space-y-2 text-sm bg-black/25 border border-white/8 p-3 rounded-xl">
           {gameData.players.map((p: { id: string; name: string; color: string; type: string; armiesToPlace: number; cardsCount: number }, index: number) => {
             const isCurrent = index === gameData.currentPlayerIndex && phase !== 'SETUP';
-            const territoryCount = gameData.territories.filter(t => t.ownerId === p.id).length;
+            const territoryCount = ownedCountByPlayer.get(p.id) ?? 0;
             return (
               <li key={p.id} className={`flex items-center gap-2 p-1.5 rounded-md ${isCurrent ? 'bg-primary/10 border border-primary/20' : ''}`}>
                 <div className="w-3 h-3 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: p.color }}></div>
@@ -230,10 +254,7 @@ export const GameInfoSidebar = ({ gameId }: { gameId: string }) => {
                 </span>
                 {phase !== 'SETUP' && (() => {
                   const baseReinf = Math.max(3, Math.floor(territoryCount / 3));
-                  const contBonus = gameData.continents.reduce((sum, c) => {
-                    const ts = gameData.territories.filter(t => t.continentId === c.id);
-                    return ts.length > 0 && ts.every(t => t.ownerId === p.id) ? sum + c.bonusArmies : sum;
-                  }, 0);
+                  const contBonus = continentBonusByPlayer.get(p.id) ?? 0;
                   const totalReinf = baseReinf + contBonus;
                   return (
                     <>

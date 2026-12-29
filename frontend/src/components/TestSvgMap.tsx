@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import type { TerritoryDTO as Territory } from '../../../shared/types';
 import { useGameStore } from '../store/useGameStore';
 
@@ -11,18 +12,13 @@ interface SvgMapProps {
 export const TestSvgMap = ({ territories, onTerritoryClick, selectedTerritoryId }: SvgMapProps) => {
   
   const targetTerritoryId = useGameStore(s => s.targetTerritoryId);
-  const getTerritory = (id: string) => territories.find(t => t.id === id);
+  const players = useGameStore(s => s.gameData?.players);
+  const territoryById = useMemo(() => new Map(territories.map(t => [t.id, t])), [territories]);
+  const colorByPlayerId = useMemo(() => new Map((players ?? []).map(p => [p.id, p.color])), [players]);
+  const getTerritory = (id: string) => territoryById.get(id);
   const getOwnerColor = (ownerId: string | null) => {
     if (!ownerId) return '#e5e7eb';
-    const player = useGameStore.getState().gameData?.players.find(p => p.id === ownerId);
-    
-    // Per garantire che SVG non veda il fill vuoto e ignori il colore
-    if (player && player.color) {
-      return player.color;
-    }
-    
-    // Fallback debug color (Pink) se il player non ha colore valido o id mismatch
-    return '#ff00ff';
+    return colorByPlayerId.get(ownerId) || '#ff00ff';
   };
 
   const getArmies = (id: string) => getTerritory(id)?.armies || 0;

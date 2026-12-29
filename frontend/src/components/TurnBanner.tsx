@@ -30,10 +30,12 @@ export const TurnBanner = () => {
   const isMeDefender = gameData?.pendingAttack?.defenderId === username;
   const spotlightIsMe = gameData?.phase === 'DEFEND' ? isMeDefender : isMyTurn;
 
-  // Tick once per second only when the banner needs a countdown.
+  // Tick once per second only when the banner needs a countdown and tab is visible.
   useEffect(() => {
     if (!gameData?.settings.turnTimerSeconds || gameData.paused) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'hidden') setNow(Date.now());
+    }, 1000);
     return () => clearInterval(t);
   }, [gameData?.settings.turnTimerSeconds, gameData?.paused]);
 

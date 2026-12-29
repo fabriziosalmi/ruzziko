@@ -18,7 +18,9 @@ const SYMBOL_BG: Record<CardSymbol, string> = {
 };
 
 export const CardsPanel = ({ gameId }: { gameId: string }) => {
-  const { gameData, user, tradeCards } = useGameStore();
+  const gameData = useGameStore(s => s.gameData);
+  const user = useGameStore(s => s.user);
+  const tradeCards = useGameStore(s => s.tradeCards);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
 

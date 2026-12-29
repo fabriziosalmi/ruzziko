@@ -272,10 +272,17 @@ export class Game {
   prepareTurn() {
     const currentPlayer = this.players[this.currentPlayerIndex];
     if (currentPlayer) {
-      const ownedTerritoriesCount = this.territories.filter(t => t.ownerId === currentPlayer.id).length;
+      let ownedTerritoriesCount = 0;
+      const byContinent = new Map<string, Territory[]>();
+      for (const t of this.territories) {
+        if (t.ownerId === currentPlayer.id) ownedTerritoriesCount += 1;
+        const bucket = byContinent.get(t.continentId);
+        if (bucket) bucket.push(t);
+        else byContinent.set(t.continentId, [t]);
+      }
       const ownedContinents = this.continents.filter(c => {
-        const continentTerritories = this.territories.filter(t => t.continentId === c.id);
-        return continentTerritories.length > 0 && continentTerritories.every(t => t.ownerId === currentPlayer.id);
+        const continentTerritories = byContinent.get(c.id);
+        return Boolean(continentTerritories && continentTerritories.length > 0 && continentTerritories.every(t => t.ownerId === currentPlayer.id));
       });
 
       currentPlayer.armiesToPlace = calculateReinforcements(ownedTerritoriesCount, ownedContinents);

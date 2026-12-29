@@ -4,21 +4,19 @@ import { Target, MapPin, X, Plus, Swords, ArrowRight, MousePointerClick, ShieldA
 import { calculateCombatOdds } from '../lib/combatOdds';
 
 export const GameControls = ({ gameId }: { gameId: string }) => {
-  const {
-    gameData,
-    user,
-    selectedTerritoryId,
-    targetTerritoryId,
-    nextPhase,
-    draftArmies,
-    declareAttack,
-    blitzAttack,
-    defendAttack,
-    fortifyArmies,
-    setupPlace,
-    moveAfterConquest,
-    clearSelection
-  } = useGameStore();
+  const gameData = useGameStore(s => s.gameData);
+  const user = useGameStore(s => s.user);
+  const selectedTerritoryId = useGameStore(s => s.selectedTerritoryId);
+  const targetTerritoryId = useGameStore(s => s.targetTerritoryId);
+  const nextPhase = useGameStore(s => s.nextPhase);
+  const draftArmies = useGameStore(s => s.draftArmies);
+  const declareAttack = useGameStore(s => s.declareAttack);
+  const blitzAttack = useGameStore(s => s.blitzAttack);
+  const defendAttack = useGameStore(s => s.defendAttack);
+  const fortifyArmies = useGameStore(s => s.fortifyArmies);
+  const setupPlace = useGameStore(s => s.setupPlace);
+  const moveAfterConquest = useGameStore(s => s.moveAfterConquest);
+  const clearSelection = useGameStore(s => s.clearSelection);
   const [collapsed, setCollapsed] = useState(false);
 
   if (!gameData) return null;
