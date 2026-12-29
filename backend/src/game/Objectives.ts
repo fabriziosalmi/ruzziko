@@ -116,7 +116,11 @@ export const assignObjectives = (
 ): Map<string, Objective> => {
   const assignments = new Map<string, Objective>();
   const usedBaseIds = new Set<string>();
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+  }
   for (const player of players) {
     const candidate = shuffled.find(o => {
       if (usedBaseIds.has(o.id)) return false;

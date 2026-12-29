@@ -18,7 +18,7 @@ if (!JWT_SECRET) {
 }
 const SECRET = JWT_SECRET || 'dev-only-insecure-secret';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@example.com';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL?.trim().toLowerCase() || null;
 
 const USERNAME_RE = /^[a-zA-Z0-9_-]{3,32}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -57,12 +57,13 @@ authRouter.post('/register', authLimiter, async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const role = email && email === ADMIN_EMAIL ? 'ADMIN' : 'USER';
+    const normalizedEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
+    const role = ADMIN_EMAIL && normalizedEmail === ADMIN_EMAIL ? 'ADMIN' : 'USER';
 
     const user = await prisma.user.create({
       data: {
         username,
-        email: email || null,
+        email: normalizedEmail,
         password: hashedPassword,
         role
       }

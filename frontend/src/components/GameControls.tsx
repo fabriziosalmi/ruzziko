@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { Target, MapPin, X, Plus, Swords, ArrowRight, MousePointerClick, ShieldAlert, SkipForward, Play, ChevronRight, ChevronLeft } from 'lucide-react';
-import { RollingDice } from './RollingDice';
 
 export const GameControls = ({ gameId }: { gameId: string }) => {
   const {
@@ -249,8 +247,14 @@ export const GameControls = ({ gameId }: { gameId: string }) => {
                   <div className="flex justify-between items-center pt-2">
                     <span className="text-muted-foreground">Dadi Attacco:</span>
                     <div className="flex gap-2">
-                      {gameData.pendingAttack.attackerDice.map((d: number, i: number) => (
-                        <RollingDice key={`a-${i}-${d}`} value={d} color="red" delayMs={i * 80} />
+                      {Array.from({ length: gameData.pendingAttack.attackerDiceCount ?? gameData.pendingAttack.attackerDice.length }).map((_, i) => (
+                        <div
+                          key={`hidden-${i}`}
+                          className="w-8 h-8 rounded-md bg-red-600/80 border border-red-400/60 shadow flex items-center justify-center font-black text-white text-sm select-none"
+                          title="Dado coperto finché non scegli la difesa"
+                        >
+                          ?
+                        </div>
                       ))}
                     </div>
                   </div>

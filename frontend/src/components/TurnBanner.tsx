@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { Swords, Plus, ArrowRight, ShieldAlert, Hourglass, MoveRight } from 'lucide-react';

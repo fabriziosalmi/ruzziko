@@ -23,7 +23,7 @@ export const CardsPanel = ({ gameId }: { gameId: string }) => {
   const [selected, setSelected] = useState<number[]>([]);
 
   const me = gameData?.players.find(p => p.id === user?.username);
-  const cards = me?.cards ?? [];
+  const cards = useMemo(() => me?.cards ?? [], [me?.cards]);
   const isMyTurn = gameData?.players[gameData.currentPlayerIndex]?.id === user?.username;
   const inDraft = gameData?.phase === 'DRAFT';
   const validTriples = useMemo(() => findValidTriples(cards), [cards]);

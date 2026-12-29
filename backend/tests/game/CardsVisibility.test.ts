@@ -50,4 +50,19 @@ describe('Per-player game state sanitization', () => {
     expect(view.phase).toBe(g.phase);
     expect(view.mapId).toBe(g.mapId);
   });
+
+  test('masks attacker dice values during DEFEND while exposing dice count', () => {
+    g.phase = 'DEFEND';
+    g.pendingAttack = {
+      attackerId: 'alice',
+      defenderId: 'bob',
+      sourceTerritoryId: g.territories[0]!.id,
+      targetTerritoryId: g.territories[1]!.id,
+      attackerDice: [6, 5, 4],
+      movingArmies: 3,
+    };
+    const bobView = sanitizeGameForPlayer(g, 'bob');
+    expect(bobView.pendingAttack?.attackerDice).toEqual([]);
+    expect(bobView.pendingAttack?.attackerDiceCount).toBe(3);
+  });
 });

@@ -14,6 +14,7 @@ export const games: Record<string, Game> = {};
 
 const pendingDefendTimeouts: Record<string, NodeJS.Timeout> = {};
 const pendingTurnTimeouts: Record<string, NodeJS.Timeout> = {};
+const pendingDisconnectTimeouts: Record<string, NodeJS.Timeout> = {};
 const pendingCleanupTimeouts: Record<string, NodeJS.Timeout> = {};
 
 const FINISHED_GAME_TTL_MS = 5 * 60 * 1000; // drop finished games after 5 min
@@ -60,7 +61,16 @@ export const sanitizeGameForPlayer = (game: Game, viewerUsername: string | null)
   mapId: game.mapId,
   logs: game.logs,
   settings: game.settings,
-  pendingAttack: game.pendingAttack,
+  pendingAttack: game.pendingAttack
+    ? {
+        ...game.pendingAttack,
+        // Never leak attacker dice values before the defender chooses how many
+        // dice to roll; expose only the dice count. Full rolls are emitted via
+        // the `combat_result` event once defense resolves.
+        attackerDice: [],
+        attackerDiceCount: game.pendingAttack.attackerDice.length,
+      }
+    : null,
   pendingMove: game.pendingMove,
   turnStartedAt: game.turnStartedAt,
   winnerId: game.winnerId,
@@ -71,6 +81,12 @@ export const sanitizeGameForPlayer = (game: Game, viewerUsername: string | null)
 const clearGameTimers = (gameId: string) => {
   const t1 = pendingDefendTimeouts[gameId]; if (t1) { clearTimeout(t1); delete pendingDefendTimeouts[gameId]; }
   const t2 = pendingTurnTimeouts[gameId]; if (t2) { clearTimeout(t2); delete pendingTurnTimeouts[gameId]; }
+  for (const key of Object.keys(pendingDisconnectTimeouts)) {
+    if (key.startsWith(`${gameId}:`)) {
+      clearTimeout(pendingDisconnectTimeouts[key]!);
+      delete pendingDisconnectTimeouts[key];
+    }
+  }
 };
 
 export const setupSockets = (io: Server) => {
@@ -123,12 +139,120 @@ export const setupSockets = (io: Server) => {
     }, FINISHED_GAME_TTL_MS);
   };
 
+  const processDefend = (gameId: string, defenderUsername: string | null, diceCount: number) => {
+    const game = games[gameId];
+    if (!game || game.phase !== 'DEFEND' || !game.pendingAttack) return;
+
+    const { defenderId, sourceTerritoryId, targetTerritoryId, attackerDice, movingArmies } = game.pendingAttack;
+    if (defenderUsername !== null && defenderId !== defenderUsername) return;
+
+    const timeout = pendingDefendTimeouts[gameId];
+    if (timeout) { clearTimeout(timeout); delete pendingDefendTimeouts[gameId]; }
+
+    const target = game.territories.find(t => t.id === targetTerritoryId);
+    const source = game.territories.find(t => t.id === sourceTerritoryId);
+    if (!target || !source) return;
+
+    const maxDice = Math.min(3, target.armies);
+    const requestedDice = Math.max(1, Math.min(3, Number(diceCount) || 1));
+    const actualDice = Math.min(requestedDice, maxDice);
+    if (actualDice < 1) return;
+    const defenderDice = rollDice(actualDice);
+
+    const combatResult = resolveCombat(attackerDice, defenderDice);
+    game.addLog(`Difesa con ${actualDice} dadi. Persi: ${combatResult.attackerLosses} Att, ${combatResult.defenderLosses} Dif.`);
+
+    // Emit combat result to all clients in the room BEFORE applying losses
+    // so the frontend can trigger the dice animation overlay.
+    io.to(gameId).emit('combat_result', {
+      attackerId: source.ownerId,
+      defenderId: target.ownerId,
+      attackerRolls: combatResult.attackerRolls,
+      defenderRolls: combatResult.defenderRolls,
+      attackerLosses: combatResult.attackerLosses,
+      defenderLosses: combatResult.defenderLosses,
+      conquered: target.armies - combatResult.defenderLosses <= 0
+    });
+
+    source.armies -= combatResult.attackerLosses;
+    target.armies -= combatResult.defenderLosses;
+
+    if (target.armies <= 0) {
+      target.ownerId = source.ownerId;
+      const minMove = Math.min(movingArmies - combatResult.attackerLosses, source.armies - 1);
+      const maxMove = source.armies - 1;
+      // Move at least the dice that survived; player can decide to move up to maxMove.
+      const initialMove = Math.max(1, minMove);
+      target.armies = initialMove;
+      source.armies -= initialMove;
+
+      game.addLog(`${source.ownerId} HA CONQUISTATO ${target.name}!`);
+
+      const attacker = game.players.find(p => p.id === source.ownerId);
+      if (attacker) {
+        attacker.conqueredThisTurn = true;
+        if (attacker.objective && checkVictoryCondition(attacker.id, attacker.objective, game)) {
+          game.phase = 'FINISHED';
+          game.winnerId = attacker.id;
+          game.pendingAttack = null;
+          broadcastGame(gameId, game);
+          finalizeIfFinished(gameId);
+          return;
+        }
+      }
+
+      // Open the post-conquest move window if the player can move more.
+      if (maxMove > initialMove) {
+        game.pendingAttack = null;
+        game.pendingMove = {
+          sourceTerritoryId: source.id,
+          targetTerritoryId: target.id,
+          minArmies: initialMove,
+          maxArmies: maxMove,
+        };
+        game.phase = 'POST_CONQUEST';
+        broadcastGame(gameId, game);
+        return;
+      }
+    }
+
+    game.pendingAttack = null;
+    game.phase = 'ATTACK';
+    broadcastGame(gameId, game);
+  };
+
   /** Auto-advance the active player's phase when their turn timer fires. */
   const autoSkip = (gameId: string) => {
     const game = games[gameId];
-    if (!game) return;
+    if (!game || game.phase === 'FINISHED' || game.phase === 'SETUP') return;
     const player = game.players[game.currentPlayerIndex];
     if (!player) return;
+
+    if (game.phase === 'DEFEND' && game.pendingAttack) {
+      const target = game.territories.find(t => t.id === game.pendingAttack?.targetTerritoryId);
+      if (target) {
+        game.addLog(`Tempo scaduto per la difesa, difesa automatica.`);
+        processDefend(gameId, null, Math.max(1, Math.min(3, target.armies)));
+        return;
+      }
+      const defTimeout = pendingDefendTimeouts[gameId];
+      if (defTimeout) { clearTimeout(defTimeout); delete pendingDefendTimeouts[gameId]; }
+      game.pendingAttack = null;
+      game.phase = 'ATTACK';
+      scheduleTurnTimeout(gameId);
+      broadcastGame(gameId, game);
+      return;
+    }
+
+    if (game.phase === 'POST_CONQUEST') {
+      game.addLog(`${player.name} ha esaurito il tempo, spostamento minimo mantenuto.`);
+      game.pendingMove = null;
+      game.phase = 'ATTACK';
+      scheduleTurnTimeout(gameId);
+      broadcastGame(gameId, game);
+      return;
+    }
+
     game.addLog(`${player.name} ha esaurito il tempo, fase saltata.`);
     if (game.phase === 'DRAFT') {
       // Auto-place remaining armies on the territory with most enemy neighbors
@@ -146,6 +270,11 @@ export const setupSockets = (io: Server) => {
       game.phase = 'FORTIFY';
     } else {
       game.nextTurn();
+      if ((game.phase as string) === 'FINISHED') {
+        broadcastGame(gameId, game);
+        finalizeIfFinished(gameId);
+        return;
+      }
     }
     scheduleTurnTimeout(gameId);
     broadcastGame(gameId, game);
@@ -172,6 +301,15 @@ export const setupSockets = (io: Server) => {
       // Cancel any pending cleanup since the room is active again
       const cleanup = pendingCleanupTimeouts[gameId];
       if (cleanup) { clearTimeout(cleanup); delete pendingCleanupTimeouts[gameId]; }
+
+      // Cancel any pending disconnect auto-skip for this reconnecting player
+      const disconnectKey = `${gameId}:${auth.username}`;
+      const disconnectTimer = pendingDisconnectTimeouts[disconnectKey];
+      if (disconnectTimer) {
+        clearTimeout(disconnectTimer);
+        delete pendingDisconnectTimeouts[disconnectKey];
+        scheduleTurnTimeout(gameId);
+      }
 
       if (!game.players.find(p => p.name === auth.username)) {
         if (game.phase !== 'SETUP') {
@@ -379,6 +517,9 @@ export const setupSockets = (io: Server) => {
       const requestedDice = Math.max(1, Math.min(3, Number(diceCount) || 1));
       const actualDice = Math.min(requestedDice, maxDice);
 
+      const existingDefend = pendingDefendTimeouts[gameId];
+      if (existingDefend) clearTimeout(existingDefend);
+
       const timeout = setTimeout(() => {
         const g = games[gameId];
         if (g && g.phase === 'DEFEND' && g.pendingAttack?.defenderId === target.ownerId) {
@@ -401,88 +542,6 @@ export const setupSockets = (io: Server) => {
       game.addLog(`${auth.username} attacca ${target.name} da ${source.name} con ${actualDice} dadi!`);
       broadcastGame(gameId, game);
     });
-
-    const processDefend = (gameId: string, defenderUsername: string | null, diceCount: number) => {
-      const game = games[gameId];
-      if (!game || game.phase !== 'DEFEND' || !game.pendingAttack) return;
-
-      const { defenderId, sourceTerritoryId, targetTerritoryId, attackerDice, movingArmies } = game.pendingAttack;
-      if (defenderUsername !== null && defenderId !== defenderUsername) return;
-
-      const timeout = pendingDefendTimeouts[gameId];
-      if (timeout) { clearTimeout(timeout); delete pendingDefendTimeouts[gameId]; }
-
-      const target = game.territories.find(t => t.id === targetTerritoryId);
-      const source = game.territories.find(t => t.id === sourceTerritoryId);
-      if (!target || !source) return;
-
-      const maxDice = Math.min(3, target.armies);
-      const requestedDice = Math.max(1, Math.min(3, Number(diceCount) || 1));
-      const actualDice = Math.min(requestedDice, maxDice);
-      if (actualDice < 1) return;
-      const defenderDice = rollDice(actualDice);
-
-      const combatResult = resolveCombat(attackerDice, defenderDice);
-      game.addLog(`Difesa con ${actualDice} dadi. Persi: ${combatResult.attackerLosses} Att, ${combatResult.defenderLosses} Dif.`);
-      
-      // Emit combat result to all clients in the room BEFORE applying losses
-      // so the frontend can trigger the dice animation overlay.
-      io.to(gameId).emit('combat_result', {
-        attackerId: source.ownerId,
-        defenderId: target.ownerId,
-        attackerRolls: combatResult.attackerRolls,
-        defenderRolls: combatResult.defenderRolls,
-        attackerLosses: combatResult.attackerLosses,
-        defenderLosses: combatResult.defenderLosses,
-        conquered: target.armies - combatResult.defenderLosses <= 0
-      });
-
-      source.armies -= combatResult.attackerLosses;
-      target.armies -= combatResult.defenderLosses;
-
-      if (target.armies <= 0) {
-        target.ownerId = source.ownerId;
-        const minMove = Math.min(movingArmies - combatResult.attackerLosses, source.armies - 1);
-        const maxMove = source.armies - 1;
-        // Move at least the dice that survived; player can decide to move up to maxMove.
-        const initialMove = Math.max(1, minMove);
-        target.armies = initialMove;
-        source.armies -= initialMove;
-
-        game.addLog(`${source.ownerId} HA CONQUISTATO ${target.name}!`);
-
-        const attacker = game.players.find(p => p.id === source.ownerId);
-        if (attacker) {
-          attacker.conqueredThisTurn = true;
-          if (attacker.objective && checkVictoryCondition(attacker.id, attacker.objective, game)) {
-            game.phase = 'FINISHED';
-            game.winnerId = attacker.id;
-            game.pendingAttack = null;
-            broadcastGame(gameId, game);
-            finalizeIfFinished(gameId);
-            return;
-          }
-        }
-
-        // Open the post-conquest move window if the player can move more.
-        if (maxMove > initialMove) {
-          game.pendingAttack = null;
-          game.pendingMove = {
-            sourceTerritoryId: source.id,
-            targetTerritoryId: target.id,
-            minArmies: initialMove,
-            maxArmies: maxMove,
-          };
-          game.phase = 'POST_CONQUEST';
-          broadcastGame(gameId, game);
-          return;
-        }
-      }
-
-      game.pendingAttack = null;
-      game.phase = 'ATTACK';
-      broadcastGame(gameId, game);
-    };
 
     socket.on('defend', ({ gameId: rawId, diceCount }: { gameId: string, diceCount: number }) => {
       const gameId = normalizeGameId(rawId);
@@ -553,11 +612,15 @@ export const setupSockets = (io: Server) => {
         const current = game.players[game.currentPlayerIndex];
         if (current?.id !== auth.username) continue;
         if (game.phase === 'FINISHED' || game.phase === 'SETUP') continue;
-        const existing = pendingTurnTimeouts[gameId];
-        if (existing) clearTimeout(existing);
-        pendingTurnTimeouts[gameId] = setTimeout(() => {
-          game.addLog(`${auth.username} si è disconnesso, turno saltato.`);
-          // Reuse autoSkip: it advances the phase based on current state.
+        const disconnectKey = `${gameId}:${auth.username}`;
+        const existingDisconnect = pendingDisconnectTimeouts[disconnectKey];
+        if (existingDisconnect) clearTimeout(existingDisconnect);
+        pendingDisconnectTimeouts[disconnectKey] = setTimeout(() => {
+          delete pendingDisconnectTimeouts[disconnectKey];
+          const g = games[gameId];
+          if (!g || g.phase === 'FINISHED' || g.phase === 'SETUP') return;
+          if (g.players[g.currentPlayerIndex]?.id !== auth.username) return;
+          g.addLog(`${auth.username} si è disconnesso, turno saltato.`);
           autoSkip(gameId);
         }, 15_000);
       }

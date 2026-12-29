@@ -26,6 +26,7 @@ function App() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [gameId, setGameId] = useState('');
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [randomSetup, setRandomSetup] = useState(true);
@@ -47,40 +48,27 @@ function App() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     const toast = useToastStore.getState().push;
     try {
-      const res = await fetch(`${API_URL}/api/auth/login`, {
+      const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+      const payload = authMode === 'login'
+        ? { username, password }
+        : { username, email: email || undefined, password };
+      const res = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify(payload)
       });
       if (res.ok) {
         const data = await res.json();
         setToken(data.token, data.user);
-        toast(`Bentornato ${data.user.username}`, 'success');
-        return;
-      }
-      // Try register on 401/404
-      if (res.status === 401 || res.status === 404) {
-        const regRes = await fetch(`${API_URL}/api/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, email: email || undefined, password })
-        });
-        if (regRes.ok) {
-          const data = await regRes.json();
-          setToken(data.token, data.user);
-          toast('Account creato', 'success');
-          return;
-        }
-        const err = await regRes.json().catch(() => ({}));
-        toast(err.error || 'Registrazione fallita', 'error');
+        toast(authMode === 'login' ? `Bentornato ${data.user.username}` : 'Account creato', 'success');
         return;
       }
       const err = await res.json().catch(() => ({}));
-      toast(err.error || 'Login fallito', 'error');
+      toast(err.error || (authMode === 'login' ? 'Credenziali non valide' : 'Registrazione fallita'), 'error');
     } catch {
       toast('Server irraggiungibile', 'error');
     }
@@ -92,13 +80,30 @@ function App() {
         {/* Decorative Background — tactical pattern only */}
         <div className="absolute inset-0 z-0 bg-[#060d1f] bg-tactical-animated" />
 
-        <form onSubmit={handleLogin} className="p-10 bg-card/95 backdrop-blur-md border border-border/50 rounded-2xl shadow-2xl space-y-6 max-w-sm w-full relative z-10">
+        <form onSubmit={handleAuth} className="p-10 bg-card/95 backdrop-blur-md border border-border/50 rounded-2xl shadow-2xl space-y-6 max-w-sm w-full relative z-10">
           <div className="text-center space-y-2">
             <h1 className="text-4xl font-black tracking-tighter text-primary">RUZZIKO</h1>
             <p className="text-sm text-muted-foreground font-medium">Il dominio del mondo ti aspetta.</p>
           </div>
+
+          <div className="grid grid-cols-2 gap-1 p-1 bg-black/40 border border-white/10 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setAuthMode('login')}
+              className={`py-2 text-xs font-black uppercase tracking-widest rounded-lg transition-all ${authMode === 'login' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-white'}`}
+            >
+              Accedi
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthMode('register')}
+              className={`py-2 text-xs font-black uppercase tracking-widest rounded-lg transition-all ${authMode === 'register' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-white'}`}
+            >
+              Registrati
+            </button>
+          </div>
           
-          <div className="space-y-4 pt-4">
+          <div className="space-y-4 pt-2">
             <div>
               <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Nome Utente</label>
               <input 
@@ -107,15 +112,17 @@ function App() {
                 placeholder="Generale"
               />
             </div>
-            <div>
-              <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Email <span className="opacity-50 lowercase font-normal">(solo per admin)</span></label>
-              <input 
-                type="email"
-                className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
-                value={email} onChange={e => setEmail(e.target.value)} 
-                placeholder="email@example.com"
-              />
-            </div>
+            {authMode === 'register' && (
+              <div>
+                <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Email <span className="opacity-50 lowercase font-normal">(opzionale)</span></label>
+                <input 
+                  type="email"
+                  className="w-full px-4 py-3 bg-black/40 border border-white/10 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 rounded-xl outline-none transition-all font-medium text-white placeholder-white/20 shadow-inner"
+                  value={email} onChange={e => setEmail(e.target.value)} 
+                  placeholder="email@example.com"
+                />
+              </div>
+            )}
             <div>
               <label className="block text-[10px] font-black mb-1.5 uppercase tracking-widest text-muted-foreground">Password</label>
               <input 
@@ -128,7 +135,7 @@ function App() {
           </div>
           
           <button type="submit" className="w-full py-4 bg-gradient-to-br from-primary to-red-700 text-white rounded-xl font-black tracking-widest uppercase shadow-lg shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.02] transition-all mt-6 border border-white/10">
-            Accedi / Recluta
+            {authMode === 'login' ? 'Accedi' : 'Recluta Account'}
           </button>
         </form>
       </div>

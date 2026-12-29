@@ -158,7 +158,7 @@
 }
 
 .bg-tactical-animated {
-  background-image: url('/bg-tactical.png');
+  background-image: url('/bg-tactical.webp');
   background-repeat: repeat;
   background-size: 1024px 1024px;
   animation: tactical-pan 120s linear infinite;

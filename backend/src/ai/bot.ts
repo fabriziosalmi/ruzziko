@@ -4,7 +4,11 @@ import jwt from 'jsonwebtoken';
 const URL = process.env.BOT_SERVER_URL || 'http://127.0.0.1:3000';
 
 const signBotToken = (botName: string): string => {
-  const secret = process.env.JWT_SECRET || 'dev-only-insecure-secret';
+  const envSecret = process.env.JWT_SECRET;
+  if (!envSecret && process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET must be set in production');
+  }
+  const secret = envSecret || 'dev-only-insecure-secret';
   return jwt.sign(
     { id: botName, username: botName, role: 'BOT' },
     secret,
@@ -48,6 +52,11 @@ export class BotClient {
   }
 
   private handleGameState(gameData: any) {
+    if (gameData.phase === 'FINISHED') {
+      this.socket.disconnect();
+      return;
+    }
+
     if (gameData.phase === 'DEFEND' && gameData.pendingAttack) {
       const me = gameData.players.find((p: any) => p.name === this.botName);
       if (me && gameData.pendingAttack.defenderId === me.id) {

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useGameStore } from '../store/useGameStore';
 import { ROME_SHAPES, ROME_VIEWBOX } from '../lib/romeGeometry';
 

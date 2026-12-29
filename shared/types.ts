@@ -66,6 +66,7 @@ export interface PendingAttackDTO {
   sourceTerritoryId: string;
   targetTerritoryId: string;
   attackerDice: number[];
+  attackerDiceCount: number;
   movingArmies: number;
 }
 

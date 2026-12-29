@@ -5,6 +5,19 @@
 # Workspace settings - 2026-05-07
 .DS_Store
 .env
+.env.*
+!.env.example
+!.env.prod.example
+
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+
+# Local databases
+*.db
+*.db-wal
+*.db-shm
 
 # Workspace settings (mcp-fleet)
 .claude/
