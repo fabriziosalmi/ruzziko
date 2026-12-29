@@ -342,8 +342,12 @@ function App() {
               onClick={() => togglePause(activeGameId)}
               className={`p-2 border rounded-lg transition-all ${
                 gameData.paused
-                  ? 'border-emerald-500/50 text-emerald-600 bg-emerald-500/15 hover:bg-emerald-500/25'
-                  : 'border-amber-500/50 text-amber-600 bg-amber-500/10 hover:bg-amber-500/20'
+                  ? theme === 'atlas'
+                    ? 'border-emerald-700/60 text-emerald-800 bg-emerald-500/15 hover:bg-emerald-500/25'
+                    : 'border-emerald-400/60 text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25'
+                  : theme === 'atlas'
+                    ? 'border-amber-700/60 text-amber-800 bg-amber-500/15 hover:bg-amber-500/25'
+                    : 'border-amber-400/60 text-amber-300 bg-amber-500/15 hover:bg-amber-500/25'
               }`}
               title={gameData.paused ? 'Riprendi partita' : 'Metti in pausa la partita'}
               aria-label={gameData.paused ? 'Riprendi partita' : 'Metti in pausa la partita'}
@@ -380,8 +384,14 @@ function App() {
       {connected && !isLobby && <TurnBanner />}
 
       {connected && gameData?.paused && (
-        <div className="bg-amber-500/15 border-b border-amber-500/40 text-amber-200 px-4 py-2 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-3 shrink-0 z-20">
-          <Pause size={14} className="text-amber-400" />
+        <div
+          className={`border-b px-4 py-2 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-3 shrink-0 z-20 ${
+            theme === 'atlas'
+              ? 'bg-amber-500/20 border-amber-700/40 text-amber-950'
+              : 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+          }`}
+        >
+          <Pause size={14} className={theme === 'atlas' ? 'text-amber-800' : 'text-amber-300'} />
           <span>Partita in pausa{gameData.pausedBy ? ` (da ${gameData.pausedBy})` : ''}</span>
           <button
             onClick={() => togglePause(activeGameId)}
